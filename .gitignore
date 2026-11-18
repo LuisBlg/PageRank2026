@@ -1,0 +1,29 @@
+# Environnements Python / outils
+.venv/
+.spark-env/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+.vscode/
+
+# Dataset (plusieurs Go) et produits des calculs
+/data/
+/resultats/
+*.log
+*.crc
+
+# Fichiers temporaires Spark / OS
+.sparkStaging/
+spark-warehouse/
+.pip-tmp/
+.DS_Store
+*.swp
+*.tmp
+
+# Archives locales
+*.tar.gz
+*.zip
