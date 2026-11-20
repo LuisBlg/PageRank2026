@@ -33,7 +33,26 @@ parser.add_argument(
 
 parser.add_argument(
     "--show-plan",
-    action="store_true"
+    action="store_true",
+    help="affiche les plans de la premiere et de la derniere iteration"
+)
+
+parser.add_argument(
+    "--input",
+    default="data/wiki/parquet10",
+    help="dossier contenant liens/, pages/ et degres/ (local, HDFS...)"
+)
+
+parser.add_argument(
+    "--output",
+    default=None,
+    help="dossier Parquet de sortie des rangs finaux (page, rang)"
+)
+
+parser.add_argument(
+    "--aqe",
+    action="store_true",
+    help="active l'Adaptive Query Execution (desactivee par defaut)"
 )
 
 args = parser.parse_args()
@@ -45,7 +64,7 @@ DAMPING = 0.85
 NANTES = 67453
 ID_PUITS = -1
 
-DOSSIER = "data/wiki/parquet10"
+DOSSIER = args.input
 
 # ==========================================
 # 2. DEMARRER SPARK
@@ -58,7 +77,10 @@ spark = (
         "spark.sql.shuffle.partitions",
         str(args.partitions)
     )
-    .config("spark.sql.adaptive.enabled", "false")
+    .config(
+        "spark.sql.adaptive.enabled",
+        "true" if args.aqe else "false"
+    )
     .config(
         "spark.sql.autoBroadcastJoinThreshold",
         "-1"
@@ -72,6 +94,10 @@ print("\n=== CONFIGURATION ===")
 print("Algorithme :", args.mode)
 print("Iterations :", args.iterations)
 print("Partitions :", args.partitions)
+print("Entree :", args.input)
+print("Sortie :", args.output)
+print("AQE :", args.aqe)
+print("Spark :", spark.version)
 
 # ==========================================
 # 3. CHARGER ET PREPARER LE GRAPHE
@@ -163,6 +189,10 @@ for i in range(args.iterations):
 
     anciens_rangs = rangs
 
+    afficher_plan = args.show_plan and (
+        i == 0 or i == args.iterations - 1
+    )
+
     # A. Contributions envoyees par les liens
     contributions_liens = (
         liens_prepares
@@ -199,8 +229,8 @@ for i in range(args.iterations):
         )
     )
 
-    if args.show_plan and i == 0:
-        print("\n=== PLAN AGREGATION ===")
+    if afficher_plan:
+        print(f"\n=== PLAN AGREGATION (iteration {i + 1}) ===")
         contributions_recues.explain(mode="simple")
 
     # Materialiser et couper la lignee
@@ -263,8 +293,8 @@ for i in range(args.iterations):
         )
     )
 
-    if args.show_plan and i == 0:
-        print("\n=== PLAN MISE A JOUR ===")
+    if afficher_plan:
+        print(f"\n=== PLAN MISE A JOUR (iteration {i + 1}) ===")
         nouveaux_rangs.explain(mode="simple")
 
     # H. Sauvegarder les nouveaux rangs
@@ -280,6 +310,7 @@ for i in range(args.iterations):
     ).first()["total"]
 
     print(f"Somme des rangs : {total:.12f}")
+    derniere_somme = total
 
     assert abs(total - 1.0) < 1e-7, (
         f"Somme incorrecte a l'iteration {i + 1}"
@@ -307,6 +338,41 @@ rangs.orderBy(
     F.desc("rang"),
     F.asc("source")
 ).show(10, truncate=False)
+
+# Sauvegarde des rangs finaux (une ligne par page)
+if args.output:
+    debut_ecriture = time.perf_counter()
+
+    (
+        rangs
+        .select(F.col("source").alias("page"), F.col("rang"))
+        .write.mode("overwrite")
+        .parquet(args.output)
+    )
+
+    print(
+        f"Rangs ecrits dans {args.output} "
+        f"({time.perf_counter() - debut_ecriture:.2f} s)"
+    )
+
+# Ligne facile a extraire des logs pour le tableau de benchmark
+try:
+    nb_executors = (
+        spark.sparkContext._jsc.sc()
+        .getExecutorMemoryStatus().size() - 1
+    )
+except Exception:
+    nb_executors = -1
+
+print(
+    "RESULTAT;"
+    f"mode={args.mode};iterations={args.iterations};"
+    f"partitions={args.partitions};aqe={args.aqe};"
+    f"executors={nb_executors};pages={N};liens={nb_liens};"
+    f"prep_s={temps_preparation:.2f};iter_s={temps_iterations:.2f};"
+    f"par_tour_s={temps_iterations / args.iterations:.2f};"
+    f"somme={derniere_somme:.12f}"
+)
 
 # Nettoyage
 rangs.unpersist(blocking=True)

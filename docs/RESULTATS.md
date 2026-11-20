@@ -96,3 +96,14 @@ HashAggregate
 ## 5. Ce qui manque encore
 
 Aucune mesure exploitable de performance 2/4/6 nœuds ; pas de classement final des 20 premières pages de Wikipédia ; pas de rapport PPR/PR sur ce grand graphe ; pas de preuve Spark UI du nombre exact de shuffles par itération.
+
+## 6. Mise à jour du 20 novembre 2026 : 20 itérations sur 16,3 M de liens
+
+Cette section remplace les sections 4 et 5 : le calcul sur l'échantillon de 10 % (16 344 757 liens, 6 174 257 pages) est désormais terminé, en `local[2]` (Spark 4.3.0, Java 25, Python 3.14.4).
+
+| Mode | Préparation | 20 itérations | Par tour | Somme finale |
+|---|--:|--:|--:|--:|
+| PR | 31,24 s | 351,70 s | 17,58 s | 0,999999999999 |
+| PPR (Nantes) | 32,42 s | 349,39 s | 17,47 s | 1,000000000000 |
+
+Classements détaillés et commentaires : voir le README. Toujours non réalisés : benchmark 2/4/6 nœuds, graphe complet, bonus 2008.

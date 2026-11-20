@@ -1,0 +1,817 @@
+diff --git a/README.md b/README.md
+index 0546968..f79589a 100644
+--- a/README.md
++++ b/README.md
+@@ -5,7 +5,7 @@
+ 
+ Ce dépôt contient une implémentation manuelle de **PageRank (PR)** et de **PageRank personnalisé (PPR) depuis la page Nantes** à l'aide des **DataFrames PySpark**. L'objectif final est d'appliquer les deux calculs au graphe des liens de Wikipédia en anglais (instantané du **1er mars 2018**), puis de comparer les résultats et les performances de Spark sur **2, 4 et 6 nœuds**.
+ 
+-> **Attention** — La version optimisée a réussi les 20 itérations sur un extrait de **20 000 liens**. Sur l'échantillon de **16 344 757 liens**, le chargement et la préparation ont abouti, mais la première itération n'a pas été terminée sur la machine locale. **Ne pas présenter le traitement du grand graphe comme validé.** Voir [la passation](docs/PASSATION.md).
++> **Attention** — La version optimisée a réussi les 20 itérations sur un extrait de **20 000 liens**. Sur l'échantillon de **16 344 757 liens**, le chargement et la préparation ont abouti, mais la première itération n'a pas été terminée sur la machine locale. **Ne pas présenter le traitement du grand graphe comme validé.**
+ 
+ ## Objectif mathématique
+ 
+@@ -46,27 +46,26 @@ D = somme des rangs des pages sans lien sortant
+ ```text
+ .
+ ├── src/
+-│   ├── pagerank_wikipedia.py        # Programme commun PR/PPR (non validé à grande échelle)
+-│   ├── prepare_graphe.py            # TSV découpé -> Parquet (liens, pages, degrés)
++│   ├── pagerank_wikipedia.py        # Programme commun PR/PPR (--input, --output, --aqe)
++│   ├── prepare_graphe.py            # TSV découpé -> Parquet (liens, pages, degrés, titres)
++│   ├── analyser_resultats.py        # Top 20 PR, PPR, PPR/PR avec titres + étude du seuil
+ │   └── verifier_wikipedia10.py      # Schémas et contrôle de Nantes
+ ├── exemples/
+ │   ├── pagerank.py                  # Graphe jouet de 6 pages, PR
+ │   ├── ppr.py                       # Graphe jouet de 6 pages, PPR
+ │   └── compare_rangs.py             # Ratio PPR/PR sur le graphe jouet uniquement
+ ├── experiences/
+-│   ├── test_partitionnement.py      # Plans de jointure et partitionnement
+-│   ├── test_iterations.py           # PR sur 20 000 liens (ancienne méthode)
+-│   ├── test_ppr_iterations.py       # PPR sur 20 000 liens (ancienne méthode)
+ │   ├── test_pr_shuffle.py           # PR avec agrégation commune, 20 000 liens
+-│   ├── test_ppr_shuffle.py          # PPR avec agrégation commune, 20 000 liens
+-│   └── lire_wikipedia.py            # Vérification du TSV découpé
++│   └── test_ppr_shuffle.py          # PPR avec agrégation commune, 20 000 liens
+ ├── tests/
+-│   └── test_networkx.py             # Comparaison de référence (script autonome)
++│   ├── test_networkx.py             # Comparaison de référence (script autonome)
++│   └── test_formule_python.py       # Formule du sujet en Python pur vs networkx (avec assertion)
+ ├── scripts/
+-│   └── creer_echantillon_10pct.sh   # Echantillonnage de lignes et découpage TSV
++│   ├── creer_echantillon_10pct.sh   # Echantillonnage de lignes et découpage TSV
++│   ├── fragmenter_complet.sh        # Découpage du graphe COMPLET (tous les liens)
++│   └── benchmark.sh                 # PR puis PPR, 20 itérations, logs + CSV (2/4/6 nœuds)
+ ├── docs/
+-│   ├── RESULTATS.md                 # Chiffres et validations réellement obtenus
+-│   └── PASSATION.md                 # Guide pour poursuivre le projet
++│   └── RESULTATS.md                 # Chiffres et validations réellement obtenus
+ ├── requirements.txt
+ └── .gitignore
+ ```
+@@ -156,7 +155,7 @@ spark-submit --master 'local[2]' --driver-memory 4g   src/pagerank_wikipedia.py
+ 
+ ⚠️ **Ces commandes ont provoqué une instabilité de la machine locale lors du PPR de grande taille. Ne pas les relancer sans ressources adéquates.** Sur un cluster, adapter `spark-submit`, les ressources et les chemins des données, puis valider progressivement.
+ 
+-Paramètres du programme : `--mode {pr,ppr}`, `--iterations`, `--partitions`, `--show-plan`. Le dossier d'entrée `data/wiki/parquet10` et l'identifiant Nantes `67453` sont encore codés en dur. Le programme **n'enregistre pas encore les rangs finaux** : il les affiche simplement avec `show(10)`.
++Paramètres du programme : `--mode {pr,ppr}`, `--iterations`, `--partitions`, `--show-plan` (plans de la première et de la dernière itération), `--input` (dossier Parquet, défaut `data/wiki/parquet10`, accepte un chemin HDFS/partagé), `--output` (Parquet `page, rang` des rangs finaux) et `--aqe` (active AQE, désactivée par défaut). L'identifiant Nantes `67453` reste codé en dur. Le programme termine par une ligne `RESULTAT;...` (temps de préparation, temps des itérations, nombre d'exécuteurs, somme des rangs) reprise par `scripts/benchmark.sh`.
+ 
+ ## Optimisations expérimentées
+ 
+@@ -167,9 +166,56 @@ Paramètres du programme : `--mode {pr,ppr}`, `--iterations`, `--partitions`, `-
+ 
+ La preuve du **nombre de shuffles réellement exécutés à chaque itération** et l'analyse des effets d'AQE restent à compléter sur Spark UI. Attention : `localCheckpoint` repose sur un stockage local et n'offre pas une reprise fiable après la perte d'un exécuteur.
+ 
+-## Travail restant
++## Reproduire sur un cluster
+ 
+-La liste priorisée, les limitations identifiées et les étapes à effectuer sur le cluster figurent dans **[docs/PASSATION.md](docs/PASSATION.md)**. Il reste notamment : valider le calcul sur le grand graphe, enregistrer les deux scores Parquet, obtenir les top 20 et le ratio PPR/PR avec un seuil justifié, vérifier les shuffles, comparer 2/4/6 nœuds à ressources contrôlées, puis rédiger l'analyse et le README final.
++```bash
++export SPARK_MASTER="spark://ADRESSE_REELLE:7077"   # ou la commande du cluster (YARN, K8s)
++export DATASET="/chemin/partage/wiki/parquet10"      # lisible par TOUS les workers
++export RESULTATS="/chemin/partage/resultats"
++
++# 1 itération d'abord, puis 20
++spark-submit --master "$SPARK_MASTER" --deploy-mode client \
++  --driver-memory 8g --executor-memory 6g --executor-cores 2 \
++  src/pagerank_wikipedia.py --mode ppr --iterations 1 --partitions 32 --show-plan \
++  --input "$DATASET" --output "$RESULTATS/ppr_test1"
++
++# Graphe complet : fragmenter, préparer sur le cluster, calculer, classer
++bash scripts/fragmenter_complet.sh
++spark-submit --master "$SPARK_MASTER" src/prepare_graphe.py \
++  --input-glob "/chemin/partage/complet_tsv/part_*.tsv" --output "/chemin/partage/wiki/parquet_complet"
++spark-submit --master "$SPARK_MASTER" src/analyser_resultats.py \
++  --pr "$RESULTATS/pr_2018" --ppr "$RESULTATS/ppr_nantes_2018" \
++  --titres "/chemin/partage/wiki/parquet_complet/titres" --sortie-md resultats/classements_2018.md
++
++# Benchmark (relancer avec NB_NOEUDS=2, 4, 6 ; même CORES_PAR_NOEUD ; <= 32 vCPU au total)
++NB_NOEUDS=2 CORES_PAR_NOEUD=4 bash scripts/benchmark.sh
++```
++
++Les valeurs de mémoire et de cœurs sont des exemples à adapter au cluster réel. `prepare_graphe.py` n'impose plus `local[2]` : le master vient de `spark-submit`.
++
++## Résultats (à compléter avec les mesures réelles)
++
++> Rien ci-dessous n'a encore été mesuré sur le grand graphe. Ne remplir qu'avec des valeurs issues de vrais logs.
++
++- [ ] Top 20 PageRank + commentaire (centre de Wikipédia)
++- [ ] Top 20 PPR depuis Nantes
++- [ ] Top 20 PPR/PR (seuil : voir l'étude du seuil produite par `analyser_resultats.py`) + comparaison des trois classements
++- [ ] Tableau 2/4/6 nœuds (PR et PPR) :
++
++| Nœuds | vCPU/nœud | Mode | Prétraitement TSV→Parquet | Préparation | 20 itérations | Par tour |
++|--:|--:|---|--:|--:|--:|--:|
++| 2 | | PR | | | | |
++| 2 | | PPR | | | | |
++| 4 | | PR | | | | |
++| 4 | | PPR | | | | |
++| 6 | | PR | | | | |
++| 6 | | PPR | | | | |
++
++- [ ] Plan d'exécution d'une itération (`--show-plan`) + capture Spark UI : un seul `Exchange` (agrégation par destination), aucun sur la jointure liens/rangs
++- [ ] Coupure de la lignée : `localCheckpoint(eager=True)` à chaque tour ; vérifier dans les plans que le partitionnement par `source` est conservé après checkpoint
++- [ ] Contexte matériel/logiciel (CPU, RAM, versions Spark/Java/Python)
++- [ ] **Noms des membres du groupe**
++- [ ] Bonus : même calcul sur l'instantané 2008
+ 
+ ---
+ 
+diff --git a/scripts/benchmark.sh b/scripts/benchmark.sh
+new file mode 100755
+index 0000000..5faf8bd
+--- /dev/null
++++ b/scripts/benchmark.sh
+@@ -0,0 +1,62 @@
++#!/usr/bin/env bash
++# Lance PR puis PPR (20 iterations) sur un cluster Spark Standalone et
++# range les logs + une ligne CSV par essai dans resultats/benchmark/.
++#
++# Usage : NB_NOEUDS=2 bash scripts/benchmark.sh
++#
++# Variables a definir AVANT :
++#   SPARK_MASTER   spark://ADRESSE:7077
++#   DATASET        dossier Parquet d'entree (liens, pages, degres)
++#   RESULTATS      dossier de sortie des rangs (visible par tous les workers)
++# Variables optionnelles :
++#   NB_NOEUDS (2)  CORES_PAR_NOEUD (4)  MEM_EXECUTOR (6g)  MEM_DRIVER (8g)
++#   PARTITIONS (32)  ITERATIONS (20)  ESSAI (1)  EXTRA_ARGS (ex: --aqe)
++#
++# Un executeur par noeud : --executor-cores = coeurs du noeud et
++# --total-executor-cores = NB_NOEUDS * CORES_PAR_NOEUD. Verifier dans la
++# Spark UI (onglet Executors) que le nombre d'executeurs est bien NB_NOEUDS.
++# Contrainte du sujet : NB_NOEUDS * CORES_PAR_NOEUD <= 32 (6 noeuds => 5 max).
++set -euo pipefail
++
++: "${SPARK_MASTER:?definir SPARK_MASTER}"
++: "${DATASET:?definir DATASET}"
++: "${RESULTATS:?definir RESULTATS}"
++
++NB_NOEUDS="${NB_NOEUDS:-2}"
++CORES_PAR_NOEUD="${CORES_PAR_NOEUD:-4}"
++MEM_EXECUTOR="${MEM_EXECUTOR:-6g}"
++MEM_DRIVER="${MEM_DRIVER:-8g}"
++PARTITIONS="${PARTITIONS:-32}"
++ITERATIONS="${ITERATIONS:-20}"
++ESSAI="${ESSAI:-1}"
++EXTRA_ARGS="${EXTRA_ARGS:-}"
++
++TOTAL=$((NB_NOEUDS * CORES_PAR_NOEUD))
++if (( TOTAL > 32 )); then
++  echo "Total $TOTAL vCPU > 32 : interdit par le sujet." >&2
++  exit 1
++fi
++
++LOGS="resultats/benchmark"
++mkdir -p "$LOGS"
++CSV="$LOGS/benchmark.csv"
++[[ -f "$CSV" ]] || echo "noeuds;cores_par_noeud;essai;ligne_resultat" > "$CSV"
++
++for MODE in pr ppr; do
++  LOG="$LOGS/${MODE}_${NB_NOEUDS}noeuds_essai${ESSAI}.log"
++  echo ">>> $MODE sur $NB_NOEUDS noeuds ($TOTAL vCPU), log : $LOG"
++
++  spark-submit --master "$SPARK_MASTER" --deploy-mode client \
++    --driver-memory "$MEM_DRIVER" --executor-memory "$MEM_EXECUTOR" \
++    --executor-cores "$CORES_PAR_NOEUD" --total-executor-cores "$TOTAL" \
++    src/pagerank_wikipedia.py \
++    --mode "$MODE" --iterations "$ITERATIONS" --partitions "$PARTITIONS" \
++    --show-plan --input "$DATASET" \
++    --output "$RESULTATS/${MODE}_${NB_NOEUDS}noeuds_essai${ESSAI}" \
++    $EXTRA_ARGS 2>&1 | tee "$LOG"
++
++  LIGNE=$(grep '^RESULTAT;' "$LOG" | tail -n 1 || true)
++  echo "${NB_NOEUDS};${CORES_PAR_NOEUD};${ESSAI};${LIGNE}" >> "$CSV"
++done
++
++echo "Termine. Resume dans $CSV"
+diff --git a/scripts/fragmenter_complet.sh b/scripts/fragmenter_complet.sh
+new file mode 100755
+index 0000000..82493c1
+--- /dev/null
++++ b/scripts/fragmenter_complet.sh
+@@ -0,0 +1,26 @@
++#!/usr/bin/env bash
++# Decoupe le graphe COMPLET (tous les liens, sans en-tete) en fragments TSV
++# de 500 000 lignes, pour que Spark puisse les lire en parallele
++# (un .gz n'est pas decoupable : un seul coeur le lirait).
++# Ne pas utiliser creer_echantillon_10pct.sh pour le graphe complet.
++set -euo pipefail
++
++SOURCE="${1:-data/wiki/enwiki.wikilink_graph.2018-03-01.csv.gz}"
++SORTIE="${2:-data/wiki/complet_tsv}"
++
++if [[ ! -f "$SOURCE" ]]; then
++  echo "Fichier manquant : $SOURCE" >&2
++  exit 1
++fi
++mkdir -p "$SORTIE"
++if compgen -G "$SORTIE/part_*.tsv" > /dev/null; then
++  echo "Des morceaux existent deja dans $SORTIE. Pas d'ecrasement automatique." >&2
++  exit 1
++fi
++
++gzip -dc "$SOURCE" \
++  | tail -n +2 \
++  | split -l 500000 -d -a 5 --additional-suffix=.tsv - "$SORTIE/part_"
++
++echo "Fragments crees dans $SORTIE : $(ls "$SORTIE" | wc -l) fichiers"
++echo "Verification : lignes totales = $(cat "$SORTIE"/part_*.tsv | wc -l)"
+diff --git a/src/analyser_resultats.py b/src/analyser_resultats.py
+new file mode 100644
+index 0000000..0fa2d30
+--- /dev/null
++++ b/src/analyser_resultats.py
+@@ -0,0 +1,169 @@
++"""Classements finaux : top 20 PR, top 20 PPR (Nantes), top 20 PPR/PR.
++
++Lit les Parquets de rangs ecrits par pagerank_wikipedia.py (--output) et
++le Parquet des titres produit par prepare_graphe.py.
++
++Exemple :
++  spark-submit --master "$SPARK_MASTER" src/analyser_resultats.py \
++      --pr "$RESULTATS/pr_2018" --ppr "$RESULTATS/ppr_nantes_2018" \
++      --titres "$PARQUET_COMPLET/titres" \
++      --sortie-md resultats/classements_2018.md
++"""
++
++import argparse
++
++from pyspark.sql import SparkSession
++from pyspark.sql import functions as F
++
++parser = argparse.ArgumentParser()
++
++parser.add_argument("--pr", required=True, help="Parquet des rangs PR")
++parser.add_argument("--ppr", required=True, help="Parquet des rangs PPR")
++parser.add_argument("--titres", required=True, help="Parquet des titres")
++parser.add_argument("--top", type=int, default=20)
++parser.add_argument(
++    "--seuil",
++    type=float,
++    default=None,
++    help="seuil absolu sur le PPR pour le ratio (defaut : facteur / N)"
++)
++parser.add_argument(
++    "--facteur",
++    type=float,
++    default=1.0,
++    help="seuil = facteur / N si --seuil n'est pas donne"
++)
++parser.add_argument(
++    "--sortie-md",
++    default=None,
++    help="fichier Markdown local (tableaux prets pour le README)"
++)
++
++args = parser.parse_args()
++
++spark = (
++    SparkSession.builder
++    .appName("Analyse PR / PPR")
++    .getOrCreate()
++)
++
++spark.sparkContext.setLogLevel("ERROR")
++
++# ==========================================
++# 1. CHARGER ET JOINDRE
++# ==========================================
++
++pr = spark.read.parquet(args.pr).selectExpr("page", "rang as pr")
++ppr = spark.read.parquet(args.ppr).selectExpr("page", "rang as ppr")
++titres = spark.read.parquet(args.titres)
++
++classement = pr.join(ppr, on="page", how="inner").cache()
++
++N = classement.count()
++
++print("Nombre de pages (PR inter PPR) :", N)
++print("Somme PR  :", classement.agg(F.sum("pr")).first()[0])
++print("Somme PPR :", classement.agg(F.sum("ppr")).first()[0])
++
++# ==========================================
++# 2. SEUIL POUR LE RAPPORT PPR / PR
++# ==========================================
++# Un PPR inferieur a 1/N est inferieur a ce qu'aurait une page au hasard
++# sous teleportation uniforme : le ratio PPR/PR y est domine par le bruit
++# de la queue de la distribution (PPR ~ 0 / PR ~ 0).
++
++seuil = args.seuil if args.seuil is not None else args.facteur / N
++
++print(f"\nSeuil PPR retenu : {seuil:.3e} (1/N = {1.0 / N:.3e})")
++
++print("\n=== ETUDE DU SEUIL ===")
++print("facteur (x 1/N) | seuil        | pages conservees")
++
++lignes_seuils = []
++
++for facteur in [0.0, 0.1, 1.0, 10.0, 100.0, 1000.0]:
++    s = facteur / N
++    nb = classement.filter(F.col("ppr") > s if facteur == 0.0
++                           else F.col("ppr") >= s).count()
++    lignes_seuils.append((facteur, s, nb))
++    print(f"{facteur:>15g} | {s:.3e} | {nb}")
++
++# ==========================================
++# 3. CLASSEMENTS
++# ==========================================
++
++def avec_titres(df):
++    """Joint les titres sur les quelques lignes du classement."""
++    return (
++        df.join(titres, on="page", how="left")
++        .select("page", "titre", "pr", "ppr", "ratio")
++    )
++
++base = classement.withColumn(
++    "ratio",
++    F.when(F.col("pr") > 0, F.col("ppr") / F.col("pr"))
++)
++
++top_pr = avec_titres(
++    base.orderBy(F.desc("pr"), F.asc("page")).limit(args.top)
++).orderBy(F.desc("pr"), F.asc("page"))
++
++top_ppr = avec_titres(
++    base.orderBy(F.desc("ppr"), F.asc("page")).limit(args.top)
++).orderBy(F.desc("ppr"), F.asc("page"))
++
++top_ratio = avec_titres(
++    base
++    .filter((F.col("ppr") >= seuil) & (F.col("pr") > 0))
++    .orderBy(F.desc("ratio"), F.asc("page"))
++    .limit(args.top)
++).orderBy(F.desc("ratio"), F.asc("page"))
++
++resultats = [
++    ("Top PageRank classique", top_pr.collect()),
++    ("Top PPR depuis Nantes", top_ppr.collect()),
++    (f"Top PPR/PR (PPR >= {seuil:.3e})", top_ratio.collect()),
++]
++
++# ==========================================
++# 4. AFFICHAGE ET EXPORT MARKDOWN
++# ==========================================
++
++def tableau_md(lignes):
++    sortie = [
++        "| # | Page | ID | PR | PPR | PPR/PR |",
++        "|--:|---|--:|--:|--:|--:|",
++    ]
++    for k, r in enumerate(lignes, start=1):
++        titre = (r["titre"] or "?").replace("|", "\\|")
++        ratio = f"{r['ratio']:.3g}" if r["ratio"] is not None else "-"
++        sortie.append(
++            f"| {k} | {titre} | {r['page']} "
++            f"| {r['pr']:.3e} | {r['ppr']:.3e} | {ratio} |"
++        )
++    return "\n".join(sortie)
++
++md = [f"Pages : {N} ; seuil PPR/PR : {seuil:.3e}\n"]
++
++md.append("### Etude du seuil\n")
++md.append("| facteur (x 1/N) | seuil | pages conservees |")
++md.append("|--:|--:|--:|")
++for facteur, s, nb in lignes_seuils:
++    md.append(f"| {facteur:g} | {s:.3e} | {nb} |")
++md.append("")
++
++for nom, lignes in resultats:
++    md.append(f"### {nom}\n")
++    md.append(tableau_md(lignes))
++    md.append("")
++
++texte = "\n".join(md)
++
++print("\n" + texte)
++
++if args.sortie_md:
++    with open(args.sortie_md, "w", encoding="utf-8") as f:
++        f.write(texte + "\n")
++    print(f"\nTableaux ecrits dans {args.sortie_md}")
++
++spark.stop()
+diff --git a/src/pagerank_wikipedia.py b/src/pagerank_wikipedia.py
+index 01d6679..bd8dce7 100644
+--- a/src/pagerank_wikipedia.py
++++ b/src/pagerank_wikipedia.py
+@@ -33,7 +33,26 @@ parser.add_argument(
+ 
+ parser.add_argument(
+     "--show-plan",
+-    action="store_true"
++    action="store_true",
++    help="affiche les plans de la premiere et de la derniere iteration"
++)
++
++parser.add_argument(
++    "--input",
++    default="data/wiki/parquet10",
++    help="dossier contenant liens/, pages/ et degres/ (local, HDFS...)"
++)
++
++parser.add_argument(
++    "--output",
++    default=None,
++    help="dossier Parquet de sortie des rangs finaux (page, rang)"
++)
++
++parser.add_argument(
++    "--aqe",
++    action="store_true",
++    help="active l'Adaptive Query Execution (desactivee par defaut)"
+ )
+ 
+ args = parser.parse_args()
+@@ -45,7 +64,7 @@ DAMPING = 0.85
+ NANTES = 67453
+ ID_PUITS = -1
+ 
+-DOSSIER = "data/wiki/parquet10"
++DOSSIER = args.input
+ 
+ # ==========================================
+ # 2. DEMARRER SPARK
+@@ -58,7 +77,10 @@ spark = (
+         "spark.sql.shuffle.partitions",
+         str(args.partitions)
+     )
+-    .config("spark.sql.adaptive.enabled", "false")
++    .config(
++        "spark.sql.adaptive.enabled",
++        "true" if args.aqe else "false"
++    )
+     .config(
+         "spark.sql.autoBroadcastJoinThreshold",
+         "-1"
+@@ -72,6 +94,10 @@ print("\n=== CONFIGURATION ===")
+ print("Algorithme :", args.mode)
+ print("Iterations :", args.iterations)
+ print("Partitions :", args.partitions)
++print("Entree :", args.input)
++print("Sortie :", args.output)
++print("AQE :", args.aqe)
++print("Spark :", spark.version)
+ 
+ # ==========================================
+ # 3. CHARGER ET PREPARER LE GRAPHE
+@@ -163,6 +189,10 @@ for i in range(args.iterations):
+ 
+     anciens_rangs = rangs
+ 
++    afficher_plan = args.show_plan and (
++        i == 0 or i == args.iterations - 1
++    )
++
+     # A. Contributions envoyees par les liens
+     contributions_liens = (
+         liens_prepares
+@@ -199,8 +229,8 @@ for i in range(args.iterations):
+         )
+     )
+ 
+-    if args.show_plan and i == 0:
+-        print("\n=== PLAN AGREGATION ===")
++    if afficher_plan:
++        print(f"\n=== PLAN AGREGATION (iteration {i + 1}) ===")
+         contributions_recues.explain(mode="simple")
+ 
+     # Materialiser et couper la lignee
+@@ -263,8 +293,8 @@ for i in range(args.iterations):
+         )
+     )
+ 
+-    if args.show_plan and i == 0:
+-        print("\n=== PLAN MISE A JOUR ===")
++    if afficher_plan:
++        print(f"\n=== PLAN MISE A JOUR (iteration {i + 1}) ===")
+         nouveaux_rangs.explain(mode="simple")
+ 
+     # H. Sauvegarder les nouveaux rangs
+@@ -280,6 +310,7 @@ for i in range(args.iterations):
+     ).first()["total"]
+ 
+     print(f"Somme des rangs : {total:.12f}")
++    derniere_somme = total
+ 
+     assert abs(total - 1.0) < 1e-7, (
+         f"Somme incorrecte a l'iteration {i + 1}"
+@@ -308,6 +339,41 @@ rangs.orderBy(
+     F.asc("source")
+ ).show(10, truncate=False)
+ 
++# Sauvegarde des rangs finaux (une ligne par page)
++if args.output:
++    debut_ecriture = time.perf_counter()
++
++    (
++        rangs
++        .select(F.col("source").alias("page"), F.col("rang"))
++        .write.mode("overwrite")
++        .parquet(args.output)
++    )
++
++    print(
++        f"Rangs ecrits dans {args.output} "
++        f"({time.perf_counter() - debut_ecriture:.2f} s)"
++    )
++
++# Ligne facile a extraire des logs pour le tableau de benchmark
++try:
++    nb_executors = (
++        spark.sparkContext._jsc.sc()
++        .getExecutorMemoryStatus().size() - 1
++    )
++except Exception:
++    nb_executors = -1
++
++print(
++    "RESULTAT;"
++    f"mode={args.mode};iterations={args.iterations};"
++    f"partitions={args.partitions};aqe={args.aqe};"
++    f"executors={nb_executors};pages={N};liens={nb_liens};"
++    f"prep_s={temps_preparation:.2f};iter_s={temps_iterations:.2f};"
++    f"par_tour_s={temps_iterations / args.iterations:.2f};"
++    f"somme={derniere_somme:.12f}"
++)
++
+ # Nettoyage
+ rangs.unpersist(blocking=True)
+ liens_prepares.unpersist(blocking=True)
+diff --git a/src/prepare_graphe.py b/src/prepare_graphe.py
+index 10514bf..1838f5b 100644
+--- a/src/prepare_graphe.py
++++ b/src/prepare_graphe.py
+@@ -1,3 +1,22 @@
++"""Preparation du graphe Wikipedia : TSV decoupes -> Parquet.
++
++Produit, dans le dossier de sortie :
++  liens/   (source, destination)
++  pages/   (page)             toutes les pages, sources ET destinations
++  degres/  (source, degre)    pages ayant au moins un lien sortant
++  titres/  (page, titre)      pour afficher les classements
++
++Exemples :
++  # echantillon 10 % (comportement historique, valeurs par defaut)
++  python src/prepare_graphe.py
++
++  # graphe complet sur le cluster
++  spark-submit --master "$SPARK_MASTER" src/prepare_graphe.py \
++      --input-glob "$TSV_COMPLET" --output "$PARQUET_COMPLET"
++"""
++
++import argparse
++import time
+ 
+ from pyspark.sql import SparkSession
+ from pyspark.sql import functions as F
+@@ -6,19 +25,59 @@ from pyspark.sql.types import (
+ )
+ 
+ # ==========================================
+-# 1. DÉMARRER SPARK
++# 0. PARAMETRES
+ # ==========================================
+ 
+-spark = (
++parser = argparse.ArgumentParser()
++
++parser.add_argument(
++    "--input-glob",
++    default="data/wiki/10pct/part_*.tsv",
++    help="fragments TSV a lire (sans en-tete)"
++)
++
++parser.add_argument(
++    "--output",
++    default="data/wiki/parquet10",
++    help="dossier de sortie (liens, pages, degres, titres)"
++)
++
++parser.add_argument(
++    "--master",
++    default=None,
++    help="optionnel ; laisser vide avec spark-submit"
++)
++
++parser.add_argument(
++    "--partitions",
++    type=int,
++    default=16,
++    help="valeur de spark.sql.shuffle.partitions"
++)
++
++args = parser.parse_args()
++
++NANTES = 67453
++
++# ==========================================
++# 1. DEMARRER SPARK
++# ==========================================
++
++builder = (
+     SparkSession.builder
+     .appName("Preparation graphe Wikipedia")
+-    .master("local[2]")
+-    .config("spark.sql.shuffle.partitions", "16")
+-    .getOrCreate()
++    .config("spark.sql.shuffle.partitions", str(args.partitions))
+ )
+ 
++if args.master:
++    builder = builder.master(args.master)
++
++spark = builder.getOrCreate()
++
+ spark.sparkContext.setLogLevel("ERROR")
+ 
++debut = time.perf_counter()
++
+ # ==========================================
+ # 2. CHARGER LES DONNEES
+ # ==========================================
+@@ -30,11 +89,15 @@ schema = StructType([
+     StructField("page_title_to", StringType())
+ ])
+ 
++# quote="" : des titres Wikipedia contiennent des guillemets ("), qui
++# casseraient le decoupage des lignes avec le caractere de citation
++# par defaut de Spark.
+ donnees = (
+     spark.read
+     .option("sep", "\t")
++    .option("quote", "")
+     .schema(schema)
+-    .csv("data/wiki/10pct/part_*.tsv")
++    .csv(args.input_glob)
+ )
+ 
+ # ==========================================
+@@ -53,16 +116,12 @@ liens = (
+     )
+ )
+ 
+-liens.write.mode("overwrite").parquet(
+-    "data/wiki/parquet10/liens"
+-)
++liens.write.mode("overwrite").parquet(f"{args.output}/liens")
+ 
+ print("Liens sauvegardes !")
+ 
+ # Relire la version Parquet
+-liens = spark.read.parquet(
+-    "data/wiki/parquet10/liens"
+-)
++liens = spark.read.parquet(f"{args.output}/liens")
+ 
+ # ==========================================
+ # 4. PREPARER TOUTES LES PAGES
+@@ -76,9 +135,7 @@ pages = (
+     .distinct()
+ )
+ 
+-pages.write.mode("overwrite").parquet(
+-    "data/wiki/parquet10/pages"
+-)
++pages.write.mode("overwrite").parquet(f"{args.output}/pages")
+ 
+ print("Pages sauvegardees !")
+ 
+@@ -91,39 +148,71 @@ degres = (
+     .agg(F.count("*").alias("degre"))
+ )
+ 
+-degres.write.mode("overwrite").parquet(
+-    "data/wiki/parquet10/degres"
+-)
++degres.write.mode("overwrite").parquet(f"{args.output}/degres")
+ 
+ print("Degres sauvegardes !")
+ 
+ # ==========================================
+-# 6. VERIFIER LES RESULTATS
++# 6. PREPARER LES TITRES (ID -> titre)
+ # ==========================================
+ 
+-liens = spark.read.parquet(
+-    "data/wiki/parquet10/liens"
++titres_from = (
++    donnees
++    .select(
++        F.col("page_id_from").alias("page"),
++        F.col("page_title_from").alias("titre")
++    )
++    .distinct()
+ )
+ 
+-pages = spark.read.parquet(
+-    "data/wiki/parquet10/pages"
++titres_to = (
++    donnees
++    .select(
++        F.col("page_id_to").alias("page"),
++        F.col("page_title_to").alias("titre")
++    )
++    .distinct()
+ )
+ 
+-degres = spark.read.parquet(
+-    "data/wiki/parquet10/degres"
++titres = (
++    titres_from
++    .unionByName(titres_to)
++    .filter(F.col("page").isNotNull())
++    .dropDuplicates(["page"])
+ )
+ 
++titres.write.mode("overwrite").parquet(f"{args.output}/titres")
++
++print("Titres sauvegardes !")
++
++# ==========================================
++# 7. VERIFIER LES RESULTATS
++# ==========================================
++
++liens = spark.read.parquet(f"{args.output}/liens")
++pages = spark.read.parquet(f"{args.output}/pages")
++degres = spark.read.parquet(f"{args.output}/degres")
++titres = spark.read.parquet(f"{args.output}/titres")
++
+ print("\n=== VERIFICATIONS ===")
+ 
++nb_pages = pages.count()
++
+ print("Nombre de liens :", liens.count())
+-print("Nombre de pages :", pages.count())
++print("Nombre de pages :", nb_pages)
+ print("Pages avec liens sortants :", degres.count())
++print("Pages avec un titre :", titres.count())
+ 
+ # Nantes doit exister dans notre graphe
+-nantes = pages.filter(F.col("page") == 67453).count()
++nantes = pages.filter(F.col("page") == NANTES).count()
+ 
+ print("Nantes presente :", nantes == 1)
+ 
+ assert nantes == 1, "Nantes absente du graphe !"
+ 
++print("Titre de Nantes :")
++titres.filter(F.col("page") == NANTES).show(truncate=False)
++
++print(f"Temps total de preparation : {time.perf_counter() - debut:.2f} s")
++
+ spark.stop()
+diff --git a/tests/test_formule_python.py b/tests/test_formule_python.py
+new file mode 100644
+index 0000000..84a5b00
+--- /dev/null
++++ b/tests/test_formule_python.py
+@@ -0,0 +1,47 @@
++"""Verifie la formule du sujet (PR/PPR avec masse des puits) sans Spark.
++
++Reimplemente 20 iterations en Python pur et compare a networkx.pagerank
++(qui redistribue aussi les puits selon la personnalisation), a convergence
++et a 20 iterations. Lancer : python tests/test_formule_python.py
++"""
++import networkx as nx
++
++LIENS = [
++    ("Nantes", "France"), ("Nantes", "Loire"), ("Nantes", "Rennes"),
++    ("France", "Loire"), ("Loire", "Nantes"),
++    ("Angers", "Loire"), ("Bretagne", "Loire"),
++]
++D = 0.85
++
++
++def pagerank(liens, v, iterations=20):
++    pages = sorted({p for l in liens for p in l})
++    deg = {p: 0 for p in pages}
++    for u, _ in liens:
++        deg[u] += 1
++    r = dict(v)
++    for _ in range(iterations):
++        recu = {p: 0.0 for p in pages}
++        for u, w in liens:
++            recu[w] += r[u] / deg[u]
++        puits = sum(r[p] for p in pages if deg[p] == 0)
++        r = {p: (1 - D) * v[p] + D * (recu[p] + v[p] * puits) for p in pages}
++        assert abs(sum(r.values()) - 1) < 1e-12
++    return r
++
++
++pages = sorted({p for l in LIENS for p in l})
++g = nx.DiGraph(LIENS)
++cas = {
++    "PR": {p: 1 / len(pages) for p in pages},
++    "PPR": {p: 1.0 if p == "Nantes" else 0.0 for p in pages},
++}
++for nom, v in cas.items():
++    ref = nx.pagerank(g, alpha=D, personalization=v, tol=1e-14, max_iter=10000)
++    mon20 = pagerank(LIENS, v, 20)
++    mon200 = pagerank(LIENS, v, 200)
++    ecart200 = max(abs(mon200[p] - ref[p]) for p in pages)
++    ecart20 = max(abs(mon20[p] - ref[p]) for p in pages)
++    print(f"{nom}: ecart max a convergence = {ecart200:.2e} ; a 20 iterations = {ecart20:.2e}")
++    assert ecart200 < 1e-9, f"{nom} : formule differente de networkx"
++print("OK")
