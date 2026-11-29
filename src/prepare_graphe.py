@@ -116,7 +116,7 @@ liens = (
     )
 )
 
-liens.write.mode("overwrite").parquet(f"{args.output}/liens")
+liens.repartition(args.partitions).write.mode("overwrite").parquet(f"{args.output}/liens")
 
 print("Liens sauvegardes !")
 

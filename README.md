@@ -1,234 +1,439 @@
 # PageRank et PageRank personnalisé sur Wikipédia (2026–2027)
 
 **Projet — Large Scale Data Management (Pascal Molli)**
-**Groupe : [Prénom NOM], [Prénom NOM], [Prénom NOM]** — Dépôt : [URL du dépôt]
 
-Ce dépôt implémente à la main, avec les **DataFrames PySpark** (ni RDD dans le code applicatif, ni GraphFrames), le **PageRank (PR)** et le **PageRank personnalisé (PPR) depuis la page Nantes** sur le graphe des liens de Wikipédia en anglais (WikiLinkGraphs, instantané du 1er mars 2018).
+**Groupe : Louis Boulanger, Hugo Piard** — Dépôt : https://github.com/LuisBlg/PageRank2026
 
-> **Périmètre réel des résultats — à lire avant tout.**
-> Les résultats ci-dessous portent sur un **échantillon aléatoire de 10 % des liens** (16 344 757 liens, 6 174 257 pages), **pas sur le graphe complet**. Ils ont été obtenus sur **une seule machine** (Spark en mode `local[2]`). Le benchmark **2 / 4 / 6 nœuds n'a pas pu être réalisé** (aucun cluster disponible) et le bonus 2008 n'a pas été fait. Voir [Limites](#limites).
+Ce dépôt implémente à la main, uniquement avec l'API **DataFrames PySpark** (sans RDD dans le code applicatif ni GraphFrames), le **PageRank (PR)** et le **PageRank personnalisé (PPR) depuis la page Nantes** (`ID = 67453`) sur le graphe complet des liens de Wikipédia en anglais (WikiLinkGraphs, instantané du 1er mars 2018 : **13 685 337 pages** et **163 380 007 liens**).
 
 ## Algorithme
 
-Pour chaque page `p` et chacune des **20 itérations** (départ `r = v`) :
+Pour chaque page $p$ et chacune des **20 itérations** (initialisation $r^{(0)} = v$) :
 
-```text
+```
 r_nouveau(p) = (1 - d) * v(p) + d * ( somme_{u -> p} r(u) / deg(u) + v(p) * D )
 d = 0,85 ; D = somme des rangs des pages sans lien sortant
+
 ```
 
-- **PR** : `v(p) = 1/N` pour toutes les pages (sources et destinations).
-- **PPR Nantes** : `v(67453) = 1`, `v(p) = 0` sinon.
-- La somme des rangs est vérifiée à chaque itération (assertion à 1e-7).
+* **PR** : $v(p) = 1/N$ pour toutes les pages (sources et destinations).
 
-Validation de la formule : `tests/test_formule_python.py` réimplémente la formule en Python pur et la compare à `networkx.pagerank` (PR et PPR) ; l'écart maximal à convergence est de l'ordre de 1e-14 (à 20 itérations : ~3e-8 en PR, ~4e-7 en PPR, ce qui est attendu).
+* **PPR Nantes** : $v(67453) = 1$, et $v(p) = 0$ pour toute autre page.
 
-## Résultats sur l'échantillon à 10 % des liens
+* **Conservation de la masse** : la somme des rangs est contrôlée à chaque itération (`assert abs(somme - 1.0) < 1e-7`) et vaut `1.000000000000` à l'issue des 20 itérations sur tous les runs.
 
-Contexte : l'échantillonnage porte sur les **liens**, pas sur les pages ; il réduit les degrés sortants (Nantes passe à 62 liens sortants et 273 entrants). Ces classements ne sont **pas** ceux du Wikipédia complet.
+**Validation de la formule.** Le script `tests/test_formule_python.py` réimplémente la formule en Python pur et la compare à `networkx.pagerank` (PR et PPR) sur un graphe de test ; l'écart maximal à convergence est de l'ordre de $10^{-14}$ ($\approx 3 \times 10^{-8}$ en PR et $\approx 4 \times 10^{-7}$ en PPR à 20 itérations). Une première exécution sur un échantillon de 10 % des liens (`16 344 757` liens, `6 174 257` pages) a permis de valider le pipeline avant le passage à l'échelle sur le graphe complet.
 
-### Top 20 du PageRank — le centre de Wikipédia
+## Résultats sur le graphe complet (Wikipédia EN, 1er mars 2018)
 
-| # | Page | PR |
-|--:|---|--:|
-| 1 | United States | 1.379e-03 |
-| 2 | Animal | 5.708e-04 |
-| 3 | Association football | 5.457e-04 |
-| 4 | World War II | 5.374e-04 |
-| 5 | United Kingdom | 5.136e-04 |
-| 6 | Germany | 5.052e-04 |
-| 7 | India | 4.921e-04 |
-| 8 | Canada | 4.829e-04 |
-| 9 | Arthropod | 4.313e-04 |
-| 10 | Australia | 4.188e-04 |
-| 11 | England | 4.122e-04 |
-| 12 | Insect | 4.091e-04 |
-| 13 | New York City | 4.006e-04 |
-| 14 | Italy | 3.856e-04 |
-| 15 | London | 3.803e-04 |
-| 16 | List of sovereign states | 3.781e-04 |
-| 17 | Japan | 3.673e-04 |
-| 18 | Poland | 3.645e-04 |
-| 19 | The New York Times | 3.636e-04 |
-| 20 | Iran | 3.524e-04 |
+### Top 20 du PageRank classique — le centre de Wikipédia
 
-**Commentaire.** L'entité au centre de cet échantillon est **United States**, avec un PR environ 2,4 fois supérieur à celui de la deuxième page (Animal). Le reste du top 20 est dominé par des pays et territoires (Royaume-Uni, Allemagne, Inde, Canada, Australie, Italie, Japon, Pologne, Iran), des villes mondiales (New York, Londres), la Seconde Guerre mondiale et le football. Trois pages de biologie (**Animal, Arthropod, Insect**) se glissent dans le haut du classement : hypothèse non vérifiée, elles sont probablement très liées parce que les nombreux articles d'espèces pointent vers elles. Comme seuls 10 % des liens sont conservés, les valeurs absolues et peut-être l'ordre exact de pages proches (rangs 6 à 20, aux PR très voisins) auraient pu changer sur le graphe complet.
+| \# | Page | ID | PR | PPR | PPR/PR | 
+| ----- | ----- | ----- | ----- | ----- | ----- | 
+| 1 | United States | 3434750 | 1.415e-03 | 1.038e-03 | 0.733 | 
+| 2 | World War II | 32927 | 6.551e-04 | 1.061e-03 | 1.62 | 
+| 3 | United Kingdom | 31717 | 6.188e-04 | 8.073e-04 | 1.3 | 
+| 4 | Germany | 11867 | 5.575e-04 | 8.251e-04 | 1.48 | 
+| 5 | The New York Times | 30680 | 5.273e-04 | 4.178e-04 | 0.792 | 
+| 6 | Association football | 10568 | 5.261e-04 | 2.252e-04 | 0.428 | 
+| 7 | List of sovereign states | 68253 | 5.239e-04 | 1.661e-04 | 0.317 | 
+| 8 | Race and ethnicity in the United States Census | 273285 | 5.002e-04 | 1.393e-04 | 0.279 | 
+| 9 | India | 14533 | 4.917e-04 | 2.982e-04 | 0.607 | 
+| 10 | Canada | 5042916 | 4.687e-04 | 5.375e-04 | 1.15 | 
+| 11 | New York City | 645042 | 4.434e-04 | 3.243e-04 | 0.731 | 
+| 12 | Animal | 11039790 | 4.123e-04 | 7.788e-05 | 0.189 | 
+| 13 | Catholic Church | 606848 | 4.095e-04 | 5.752e-04 | 1.4 | 
+| 14 | China | 5405 | 4.064e-04 | 3.218e-04 | 0.792 | 
+| 15 | Australia | 4689264 | 3.971e-04 | 2.580e-04 | 0.65 | 
+| 16 | Italy | 14532 | 3.876e-04 | 6.887e-04 | 1.78 | 
+| 17 | London | 17867 | 3.850e-04 | 5.575e-04 | 1.45 | 
+| 18 | Japan | 15573 | 3.827e-04 | 2.359e-04 | 0.616 | 
+| 19 | Russia | 25391 | 3.798e-04 | 2.404e-04 | 0.633 | 
+| 20 | England | 9316 | 3.797e-04 | 5.858e-04 | 1.54 | 
+
+**Commentaire.** L'article **United States** domine largement le graphe avec un PR de $1{,}415 \times 10^{-3}$, soit plus de **2,1 fois** celui du deuxième (**World War II**, $6{,}551 \times 10^{-4}$). Le reste du classement rassemble les grands pays (Royaume-Uni, Allemagne, Inde, Canada, Chine, Australie, Italie, Japon, Russie, Angleterre), des métropoles mondiales (New York, Londres) et des entités transversales vers lesquelles convergent massivement les infoboxes et articles thématiques (*The New York Times*, *Association football*, *List of sovereign states*, *Animal*, *Catholic Church*).
 
 ### Top 20 du PPR depuis Nantes
 
-| # | Page | PPR |
-|--:|---|--:|
-| 1 | Nantes | 2.532e-01 |
-| 2 | Paris | 4.289e-03 |
-| 3 | Loire-Atlantique | 4.108e-03 |
-| 4 | Théâtre Graslin | 4.061e-03 |
-| 5 | Prefectures in France | 4.001e-03 |
-| 6 | HBC Nantes | 3.668e-03 |
-| 7 | Roland | 3.589e-03 |
-| 8 | Bouguenais | 3.572e-03 |
-| 9 | Franks | 3.569e-03 |
-| 10 | Tin | 3.541e-03 |
-| 11 | Necropolis | 3.538e-03 |
-| 12 | SNCF | 3.533e-03 |
-| 13 | Jules Verne | 3.525e-03 |
-| 14 | Turin | 3.523e-03 |
-| 15 | Science fiction | 3.522e-03 |
-| 16 | Stendhal | 3.518e-03 |
-| 17 | Feudalism | 3.513e-03 |
-| 18 | Warsaw | 3.513e-03 |
-| 19 | Ancien Régime | 3.511e-03 |
-| 20 | Nice | 3.507e-03 |
+| \# | Page | ID | PR | PPR | PPR/PR | 
+| ----- | ----- | ----- | ----- | ----- | ----- | 
+| 1 | Nantes | 67453 | 1.082e-05 | 1.522e-01 | 1.41e+04 | 
+| 2 | Departments of France | 38523 | 2.035e-04 | 1.909e-03 | 9.38 | 
+| 3 | Communes of France | 410219 | 1.936e-04 | 1.691e-03 | 8.74 | 
+| 4 | Paris | 22989 | 2.580e-04 | 1.222e-03 | 4.74 | 
+| 5 | World War II | 32927 | 6.551e-04 | 1.061e-03 | 1.62 | 
+| 6 | Loire-Atlantique | 90579 | 3.423e-06 | 1.047e-03 | 306 | 
+| 7 | Loire | 31464821 | 8.835e-06 | 1.040e-03 | 118 | 
+| 8 | United States | 3434750 | 1.415e-03 | 1.038e-03 | 0.733 | 
+| 9 | Brittany | 38748 | 2.270e-05 | 8.418e-04 | 37.1 | 
+| 10 | Pays de la Loire | 198748 | 7.271e-06 | 8.362e-04 | 115 | 
+| 11 | Germany | 11867 | 5.575e-04 | 8.251e-04 | 1.48 | 
+| 12 | United Kingdom | 31717 | 6.188e-04 | 8.073e-04 | 1.3 | 
+| 13 | Communes of the Loire-Atlantique department | 196444 | 1.187e-06 | 7.648e-04 | 644 | 
+| 14 | Prefectures in France | 74493 | 1.221e-05 | 7.195e-04 | 58.9 | 
+| 15 | Italy | 14532 | 3.876e-04 | 6.887e-04 | 1.78 | 
+| 16 | Marseille | 40888948 | 3.237e-05 | 6.808e-04 | 21 | 
+| 17 | Latin | 17730 | 3.098e-04 | 6.648e-04 | 2.15 | 
+| 18 | Nantes Metropolis | 1570341 | 2.660e-07 | 6.444e-04 | 2.42e+03 | 
+| 19 | French Revolution | 11188 | 8.152e-05 | 6.378e-04 | 7.82 | 
+| 20 | Spain | 26667 | 3.048e-04 | 5.994e-04 | 1.97 | 
 
-**Commentaire.** Nantes concentre **25,3 %** de la masse : le surfeur y revient à chaque téléportation (y compris la masse des pages sans lien sortant). Les pages suivantes forment un **palier** autour de 3,5e-3. Ce palier s'explique par la structure du graphe : une page qui n'est atteinte que par un lien depuis Nantes reçoit `0,85 × 0,2532 / 62 ≈ 3,47e-3` (62 = liens sortants de Nantes dans l'échantillon), valeur que l'on retrouve dans les tableaux. Les pages du palier sont donc très probablement des **voisins directs de Nantes** ; ce classement reflète surtout *quels* liens de Nantes ont été conservés par l'échantillonnage (d'où des pages inattendues comme Roland, Franks ou Tin), plutôt qu'une proximité thématique fine. On y trouve aussi des pages à fort PR global (Paris, Science fiction, Feudalism, Warsaw, Nice) : le PPR brut mélange le voisinage de Nantes et la centralité générale de Wikipédia, ce qui justifie le rapport PPR/PR.
+**Commentaire.** La page **Nantes** concentre **15,22 %** de la masse totale : $0{,}15$ vient de la téléportation, et les $\approx 0{,}0022$ restants des liens entrants vers Nantes (2 769 pages y renvoient) et de la masse des pages sans lien sortant, qui revient elle aussi sur `67453`. Viennent ensuite les entités administratives et géographiques immédiatement liées à la ville (*Departments of France*, *Communes of France*, *Paris*, *Loire-Atlantique*, *Loire*, *Brittany*, *Pays de la Loire*, *Nantes Metropolis*). Toutefois, des hubs mondiaux à très fort PR comme **World War II** ($1{,}061 \times 10^{-3}$), **United States** ($1{,}038 \times 10^{-3}$), **Germany** ou **United Kingdom** se hissent dans le top 15 : le PPR brut mélange la proximité avec Nantes et la centralité globale sur Wikipédia.
 
 ### Top 20 du rapport PPR / PR
 
-Seuil : PPR ≥ 1/N = **1,620e-07** (N = 6 174 257 pages).
+**Critères de sélection.** Deux filtres sont appliqués avant de classer par PPR/PR :
 
-| # | Page | PR | PPR | PPR/PR |
-|--:|---|--:|--:|--:|
-| 1 | Nantes | 9.339e-06 | 2.532e-01 | 2.71e+04 |
-| 2 | A83 autoroute | 1.799e-07 | 3.471e-03 | 1.93e+04 |
-| 3 | Le Lieu unique | 1.799e-07 | 3.471e-03 | 1.93e+04 |
-| 4 | Black Venus (2010 film) | 1.799e-07 | 3.471e-03 | 1.93e+04 |
-| 5 | Coupes de France | 1.799e-07 | 3.471e-03 | 1.93e+04 |
-| 6 | Nantes-Atlantic National College of Veterinary Medicine, Food Science and Engineering | 1.799e-07 | 3.471e-03 | 1.93e+04 |
-| 7 | European Green Capital Award | 1.829e-07 | 3.471e-03 | 1.90e+04 |
-| 8 | Sainte-Luce-sur-Loire | 1.853e-07 | 3.471e-03 | 1.87e+04 |
-| 9 | Timeline of Nantes | 1.874e-07 | 3.471e-03 | 1.85e+04 |
-| 10 | Théâtre Graslin | 2.271e-07 | 4.061e-03 | 1.79e+04 |
-| 11 | Aéroport du Grand Ouest | 2.011e-07 | 3.471e-03 | 1.73e+04 |
-| 12 | War of the Breton Succession | 2.157e-07 | 3.471e-03 | 1.61e+04 |
-| 13 | Bourgneuf-en-Retz | 2.240e-07 | 3.471e-03 | 1.55e+04 |
-| 14 | Bouguenais | 2.332e-07 | 3.572e-03 | 1.53e+04 |
-| 15 | Dukes of Brittany | 2.333e-07 | 3.472e-03 | 1.49e+04 |
-| 16 | Rezé | 2.459e-07 | 3.471e-03 | 1.41e+04 |
-| 17 | Mathurin Crucy | 2.450e-07 | 3.452e-03 | 1.41e+04 |
-| 18 | André Pieyre de Mandiargues | 2.775e-07 | 3.471e-03 | 1.25e+04 |
-| 19 | Fay-de-Bretagne | 2.372e-07 | 2.950e-03 | 1.24e+04 |
-| 20 | Epitech | 2.796e-07 | 3.471e-03 | 1.24e+04 |
+* **PPR(p) ≥ 1/N = 7,307e-8** ($N = 13\,685\,337$) : le seuil demandé par le sujet sur le PPR. Une page n'est retenue que si le surfeur partant de Nantes la visite au moins aussi souvent qu'un surfeur uniforme. Il conserve 876 341 pages (6,4 % du graphe).
 
-**Commentaire.** Le rapport fait apparaître ce qui est **propre à Nantes** : infrastructures et institutions locales (A83, Aéroport du Grand Ouest, Le Lieu unique, Théâtre Graslin, École vétérinaire Oniris, Epitech), communes de l'agglomération (Rezé, Bouguenais, Sainte-Luce-sur-Loire, Bourgneuf-en-Retz, Fay-de-Bretagne), histoire bretonne (Dukes of Brittany, War of the Breton Succession), personnalités locales (Mathurin Crucy, André Pieyre de Mandiargues) et le prix *European Green Capital*. Les pages générales dominantes en PR (United States, Germany…) en disparaissent.
+* **PR(p) ≥ 1/N** : un plancher sur le dénominateur, ajouté après diagnostic (voir la sous-section *Diagnostic du classement sans plancher de PR*). Il écarte 63 331 pages et en laisse 813 010. Toute page reçoit au moins $(1-d)/N \approx 1{,}096 \times 10^{-8}$ par téléportation : un PR proche de cette valeur signale une page qui n'a presque aucun lien entrant, et le rapport PPR/PR y est instable.
 
-**Comparaison des trois classements.**
+| \# | Page | ID | PR | PPR | PPR/PR | deg. entrant |
+|--:|---|--:|--:|--:|--:|--:|
+| 1 | Nantes | 67453 | 1.082e-05 | 1.522e-01 | 1.41e+04 | 2769 |
+| 2 | Bouguenais | 2055662 | 7.537e-08 | 2.484e-04 | 3.3e+03 | 17 |
+| 3 | Jules Verne Museum | 19268328 | 7.320e-08 | 2.249e-04 | 3.07e+03 | 8 |
+| 4 | Donatian and Rogatian | 32745703 | 7.632e-08 | 2.309e-04 | 3.03e+03 | 15 |
+| 5 | Jeanne Cherhal | 19004943 | 7.498e-08 | 2.249e-04 | 3e+03 | 28 |
+| 6 | Natural History Museum of Nantes | 24572151 | 8.002e-08 | 2.379e-04 | 2.97e+03 | 8 |
+| 7 | Nantes-Atlantic National College of Veterinary Medicine, Food Science and Engineering | 41743685 | 7.460e-08 | 2.211e-04 | 2.96e+03 | 8 |
+| 8 | Orvault | 5147379 | 8.268e-08 | 2.440e-04 | 2.95e+03 | 19 |
+| 9 | Langoustine | 856433 | 7.511e-08 | 2.212e-04 | 2.95e+03 | 16 |
+| 10 | Day Off (film) | 43317852 | 8.391e-08 | 2.428e-04 | 2.89e+03 | 13 |
+| 11 | Musée Dobrée | 30440261 | 7.800e-08 | 2.245e-04 | 2.88e+03 | 10 |
+| 12 | Petit-Beurre | 45360778 | 8.377e-08 | 2.408e-04 | 2.87e+03 | 9 |
+| 13 | Championnat de France de Futsal | 23562776 | 8.112e-08 | 2.282e-04 | 2.81e+03 | 10 |
+| 14 | Tours–Saint-Nazaire railway | 30404652 | 8.412e-08 | 2.311e-04 | 2.75e+03 | 12 |
+| 15 | Lola (1961 film) | 7195808 | 9.150e-08 | 2.513e-04 | 2.75e+03 | 32 |
+| 16 | Hermine de Nantes Atlantique | 55105329 | 8.406e-08 | 2.239e-04 | 2.66e+03 | 29 |
+| 17 | Battle of Nantes | 16104271 | 8.813e-08 | 2.304e-04 | 2.61e+03 | 19 |
+| 18 | Orchestre national des Pays de la Loire | 18192769 | 8.899e-08 | 2.319e-04 | 2.61e+03 | 14 |
+| 19 | Une chambre en ville | 16733391 | 9.633e-08 | 2.482e-04 | 2.58e+03 | 30 |
+| 20 | Jean-Loup Hubert | 50937969 | 8.755e-08 | 2.239e-04 | 2.56e+03 | 29 |
 
-- Le **PR** classe des pages de portée mondiale ; le **PPR brut** est dominé par Nantes puis par ses voisins directs, avec quelques pages centrales (Paris, Nice, Warsaw) ; le **rapport PPR/PR** isole presque exclusivement le voisinage local.
-- Parmi les pages du top 20 PR, le PPR/PR varie de 0,013 (Insect) à 2,33 (England) : les pages de biologie (Animal 0,072 ; Arthropod 0,059 ; Insect 0,013) sont très peu visitées depuis Nantes, alors que England (2,33), The New York Times (1,66), Italy (1,29) et Japan (1,07) le sont plus qu'un surfeur uniforme ne le ferait ; Paris, absent du top 20 PR, atteint 19,3.
-- Plusieurs pages du top PPR/PR ont **exactement le même PR (1,799e-07) et le même PPR (3,471e-03)** : leur unique lien entrant est celui de Nantes. Vérification par le calcul : `0,85 × 9,339e-6 / 62 + 0,15/N + 0,85 × 0,2004/N ≈ 1,799e-07` (PR) et `0,85 × 0,2532 / 62 ≈ 3,471e-03` (PPR), ce qui confirme la formule et la gestion de la masse des pages sans lien sortant.
+**Commentaire.**
 
-**Choix et sensibilité du seuil.** Sans seuil, le rapport est dominé par des pages au PR minuscule ; PPR/PR divise par des valeurs proches de zéro et favorise le bruit de la queue de distribution. On retient **PPR ≥ 1/N** : une page en dessous est visitée depuis Nantes *moins* qu'un surfeur uniforme ne le ferait, et son ratio n'est pas significatif. Étude (6 174 257 pages) :
+* **Pages propres à Nantes.** Le haut du classement ne contient que des pages liées à Nantes et à son agglomération : communes de la métropole (*Bouguenais*, *Orvault*), musées (*Jules Verne Museum*, *Natural History Museum of Nantes*, *Musée Dobrée*), institutions (*Nantes-Atlantic National College of Veterinary Medicine, Food Science and Engineering*, *Orchestre national des Pays de la Loire*), personnalité et œuvres (*Jeanne Cherhal*, *Lola (1961 film)*, *Une chambre en ville*), histoire (*Battle of Nantes*, *Donatian and Rogatian*), sport (*Hermine de Nantes Atlantique*, *Championnat de France de Futsal*), transport (*Tours–Saint-Nazaire railway*) et produits locaux (*Petit-Beurre*). Aucun des hubs mondiaux des deux classements précédents (*United States*, *Germany*, *World War II*…) n'apparaît. Quelques entrées sont moins évidentes (*Langoustine*, *Day Off (film)*) : le rapport mesure l'atteignabilité depuis Nantes, pas la pertinence locale.
 
-| Seuil | Facteur × 1/N | Pages conservées |
-|--:|--:|--:|
-| > 0 | 0 | 2 217 565 (36 %) |
-| 1,620e-08 | 0,1 | 628 815 |
-| **1,620e-07** | **1** | **184 610 (3,0 %)** |
-| 1,620e-06 | 10 | 30 547 |
-| 1,620e-05 | 100 | 3 566 |
-| 1,620e-04 | 1000 | 391 |
+* **Ordres de grandeur.** Hors Nantes, ces pages ont un degré entrant de 8 à 32, un PPR de 2,21 à 2,51e-4 et un PR de 7,3 à 9,6e-8, donc juste au-dessus du plancher.
 
-Limite : ce choix reste conventionnel. Avec un seuil à 1/N, les pages du top se concentrent juste au-dessus du seuil de PR (~1,8e-07) ; un seuil plus haut (`--facteur 10` ou `100`) donnerait un classement différent, que nous n'avons pas analysé.
+* **Limite.** Comme le rapport décroît avec le PR, le classement favorise mécaniquement les pages proches du plancher. Le choix de 1/N est une convention : un plancher plus haut (5/N conserverait 318 763 pages) donnerait une liste de pages plus établies. Nous n'avons pas calculé ce top 20.
 
-## Temps d'exécution (une seule machine)
+* **Robustesse au seuil sur le PPR.** Avec le plancher de PR, le top 20 est **identique** que l'on impose PPR ≥ 1/N (813 010 pages) ou PPR ≥ 10/N (132 805 pages). Le haut du classement est donc déterminé par le plancher de PR, pas par le seuil sur le PPR.
 
-Matériel : Intel Core i7-1260P (16 threads logiques), 14 Gio de RAM, SSD NVMe. Logiciel : Linux, **Python 3.14.4, Java OpenJDK 25.0.5.1, Spark 4.3.0 (Scala 2.13.18)**. Spark en **`local[2]`** (2 cœurs utilisés), 32 partitions, AQE désactivée, 20 itérations, 6 174 257 pages, 16 344 757 liens.
+* **Contraste avec le PR :** parmi les pages du top 20 PR, **United States** obtient un ratio de $0{,}733$ (moins visitée depuis Nantes qu'un surfeur uniforme), alors que **Italy** ($1{,}78$), **World War II** ($1{,}62$), **England** ($1{,}54$), **Germany** ($1{,}48$) et **London** ($1{,}45$) sont surreprésentées autour de Nantes. Le PPR brut mélange proximité et centralité ; le rapport PPR/PR retire la centralité globale.
 
-| Mode | Préparation (dans le programme) | 20 itérations | Par tour (moyenne) | Min – max par tour | Somme finale des rangs |
-|---|--:|--:|--:|--:|--:|
-| PR | 31,24 s | 351,70 s | 17,58 s | 13,99 – 21,85 s | 0,999999999999 |
-| PPR | 32,42 s | 349,39 s | 17,47 s | 13,58 – 24,03 s | 1,000000000000 |
+#### Diagnostic du classement sans plancher de PR
 
-- La **préparation** mesurée ici (lecture des Parquets, degrés, partitionnement, cache, checkpoint initial) est **séparée** du temps par itération. Elle **n'inclut pas** la conversion initiale du TSV en Parquet (`prepare_graphe.py`), qui n'a pas été chronométrée pour cet échantillon.
-- Écriture des rangs finaux : 4,40 s (PR) et 3,37 s (PPR).
-- La somme des rangs reste égale à 1 à ~4e-12 près à chaque itération. La masse des pages sans lien sortant se stabilise vers 0,200 (PR) et 0,120 (PPR).
-- La mémoire du driver était de 6 à 8 Go selon les essais, avec `spark.cleaner.periodicGC.interval=15s` ajouté pour limiter la croissance de la mémoire d'une itération à l'autre.
+Un premier classement, avec le seul seuil PPR ≥ 1/N, plaçait en tête des pages inattendues. Le script `src/diagnostic_ratio.py` (sortie : `resultats/diagnostic_ratio.log`) explique pourquoi.
+
+| \# | Page | ID | PR | PPR | PPR/PR | deg. entrant |
+|--:|---|--:|--:|--:|--:|--:|
+| 1 | Nantes | 67453 | 1.082e-05 | 1.522e-01 | 1.41e+04 | 2769 |
+| 2 | Brittany (region) | 2426951 | 2.672e-08 | 2.211e-04 | 8.28e+03 | 1 |
+| 3 | Château des Ducs de Bretagne | 15757179 | 2.672e-08 | 2.211e-04 | 8.28e+03 | 1 |
+| 4 | Ile de Nantes | 34872912 | 2.672e-08 | 2.211e-04 | 8.28e+03 | 1 |
+| 5 | West France | 18002187 | 2.817e-08 | 2.212e-04 | 7.85e+03 | 2 |
+| 6 | Passage Pommeraye | 3126238 | 2.857e-08 | 2.235e-04 | 7.82e+03 | 5 |
+| 7 | Coupes de France | 41532084 | 2.853e-08 | 2.212e-04 | 7.75e+03 | 2 |
+| 8 | Palais de la Bourse (Nantes) | 27729729 | 3.139e-08 | 2.358e-04 | 7.51e+03 | 4 |
+| 9 | Cantons of Nantes | 54412906 | 2.956e-08 | 2.217e-04 | 7.5e+03 | 3 |
+| 10 | Paul-Louis Rossi | 24309540 | 3.025e-08 | 2.213e-04 | 7.32e+03 | 3 |
+| 11 | Fouace | 42457253 | 3.108e-08 | 2.212e-04 | 7.12e+03 | 3 |
+| 12 | Île de Nantes | 32688942 | 6.123e-08 | 4.109e-04 | 6.71e+03 | 7 |
+| 13 | Tour Bretagne | 24437379 | 3.569e-08 | 2.279e-04 | 6.38e+03 | 6 |
+| 14 | Johanna Rolland | 47475651 | 3.856e-08 | 2.402e-04 | 6.23e+03 | 6 |
+| 15 | Order of the Ladies of the Cord | 37841509 | 3.663e-08 | 2.225e-04 | 6.08e+03 | 4 |
+| 16 | Estuaire (biennale) | 11586986 | 3.681e-08 | 2.235e-04 | 6.07e+03 | 7 |
+| 17 | A Little Tour in France | 3379422 | 3.697e-08 | 2.213e-04 | 5.99e+03 | 7 |
+| 18 | Timeline of Nantes | 45138510 | 3.859e-08 | 2.214e-04 | 5.74e+03 | 6 |
+| 19 | École de design Nantes Atlantique | 40827317 | 4.417e-08 | 2.319e-04 | 5.25e+03 | 4 |
+| 20 | Piriac-sur-Mer | 15810211 | 4.322e-08 | 2.265e-04 | 5.24e+03 | 7 |
+
+* **Les 19 pages autres que Nantes ont toutes un PR inférieur à 1/N.** Leur PR est compris entre 2,7e-8 et 6,1e-8 (contre 1/N = 7,3e-8) et elles ont au plus 7 liens entrants. Leur PPR est voisin de 2,2e-4 (de 2,21 à 2,40e-4, hormis *Île de Nantes* : 4,11e-4), c'est-à-dire proche du maximum atteignable avec un seul lien entrant depuis Nantes.
+
+* **Les trois premières n'ont qu'un seul lien entrant, venu de Nantes :**
+
+| Page | ID | Seule page qui y renvoie |
+|---|--:|---|
+| Ile de Nantes | 34872912 | Nantes (67453) ← Nantes |
+| Château des Ducs de Bretagne | 15757179 | Nantes (67453) ← Nantes |
+| Brittany (region) | 2426951 | Nantes (67453) ← Nantes |
+
+  Leur PPR vaut exactement $0{,}85 \times 0{,}1522 / 585 \approx 2{,}211 \times 10^{-4}$ ($585$ est le degré sortant de Nantes) et leur PR $0{,}85 \times 1{,}082 \times 10^{-5} / 585 + (0{,}15 + 0{,}85\,D)/N \approx 2{,}672 \times 10^{-8}$ avec $D \approx 6{,}6 \times 10^{-4}$ (masse sans sortie observée à l'itération 3 d'un test à 3 itérations). Leur rapport, $8{,}28 \times 10^{3}$, est le maximum atteignable par une page à un seul lien entrant depuis Nantes : l'ordre entre elles est arbitraire.
+
+* **Ce sont très probablement des titres alternatifs (redirections) restés comme nœuds distincts.** Les pages qui portent le même titre à la casse et aux accents près existent séparément, avec bien plus de liens entrants :
+
+| Titre | ID | PR | deg. entrant |
+|---|--:|--:|--:|
+| Château des ducs de Bretagne | 12481780 | 3.645e-07 | 26 |
+| Château des Ducs de Bretagne | 15757179 | 2.672e-08 | 1 |
+| Chateau des ducs de Bretagne | 16361232 | 1.225e-08 | 1 |
+| Chateau des Ducs de Bretagne | 16550123 | 1.502e-08 | 2 |
+| | | | |
+| École de design Nantes Atlantique | 40827317 | 4.417e-08 | 4 |
+| Ecole de design Nantes Atlantique | 43926356 | 1.838e-08 | 1 |
+| | | | |
+| Île de Nantes | 32688942 | 6.123e-08 | 7 |
+| Ile de Nantes | 34872912 | 2.672e-08 | 1 |
+| | | | |
+
+  Le sujet précise que les redirections sont déjà résolues ; ces nœuds montrent qu'elles ne le sont pas toutes dans l'instantané. Nous n'avons pas modifié le graphe : ces pages sont écartées par le plancher de PR.
+
+* **L'artefact concerne le haut du classement, pas l'ensemble des pages retenues :** parmi les 876 341 pages conservées par le seuil PPR, seules 1,1 % ont un seul lien entrant.
+
+| Degré entrant | Pages | Part |
+|---|--:|--:|
+| <= 1 | 9879 | 1.1 % |
+| <= 2 | 22767 | 2.6 % |
+| <= 5 | 72838 | 8.3 % |
+| <= 10 | 165922 | 18.9 % |
+
+**Justification et sensibilité des seuils.** Sans aucun filtre, le ratio PPR/PR est dominé par la queue de distribution où $\text{PR}(p) \approx 1{,}1 \times 10^{-8}$ (pages sans lien entrant) génère des ratios artificiels. Le seuil sur le PPR écarte les pages que le surfeur partant de Nantes atteint rarement, mais, comme le montre le diagnostic, il n'élimine pas les pages à un seul lien entrant (leur PPR, environ $3\,000/N$, dépasse même $1000/N$). C'est le plancher de PR qui les écarte.
+
+| Facteur ($\times 1/N$) | Seuil PPR | Pages conservées | Part du graphe | 
+| ----- | ----- | ----- | ----- | 
+| 0 | `> 0` | 7 805 674 | 57,0 % | 
+| 0,1 | `7.307e-09` | 3 039 348 | 22,2 % | 
+| **1** | **`7.307e-08`** | **876 341** | **6,4 %** | 
+| 10 | `7.307e-07` | 137 653 | 1,0 % | 
+| 100 | `7.307e-06` | 12 501 | 0,09 % | 
+| 1000 | `7.307e-05` | 846 | 0,006 % | 
+
+Plancher sur le PR, à PPR ≥ 1/N :
+
+| Plancher PR ($\times 1/N$) | Valeur | Pages conservées | Part du graphe |
+|--:|--:|--:|--:|
+| 0 | 0.000e+00 | 876341 | 6.40 % |
+| 0.5 | 3.654e-08 | 860439 | 6.29 % |
+| 1 | 7.307e-08 | 813010 | 5.94 % |
+| 2 | 1.461e-07 | 661413 | 4.83 % |
+| 5 | 3.654e-07 | 318763 | 2.33 % |
+| 10 | 7.307e-07 | 156498 | 1.14 % |
+
+## Passage à l'échelle sur Google Cloud Dataproc (2, 4 et 6 nœuds)
+
+### Infrastructure et paramètres fixes
+
+* **Plateforme :** Google Cloud Dataproc (région `europe-west9`, Paris), **Spark 3.5.3**, image Dataproc `2.2.90-debian12` (relevée sur le cluster d'analyse ; l'image n'était pas fixée à la création des clusters, c'est l'image par défaut qui a été utilisée), stockage des données sur Google Cloud Storage (`gs://pagerank-2026-data`).
+
+* **Machines :** 1 nœud maître `n2-standard-4` (4 vCPU, 16 Go RAM) et $N \in \{2, 4, 6\}$ workers `n2-highmem-4` (4 vCPU, 32 Go RAM chacun).
+
+* **Exécuteurs Spark :** allocation dynamique désactivée (`spark.dynamicAllocation.enabled=false`) pour éviter toute perte de blocs `localCheckpoint` ; `spark.executor.instances = 2N` (`2 cores`, `10g` heap, `2g` overhead par exécuteur), soit **4, 8 et 12 exécuteurs demandés**.
+
+* **Partitionnement constant :** **96 partitions** pour toutes les configurations (divisible par 8, 16 et 24 cœurs workers) et AQE désactivée (`--aqe` non activé).
+
+### Conversion préalable `.gz` → Parquet (`prepare_graphe.py`)
+
+L'archive brute `enwiki.wikilink_graph.2018-03-01.csv.gz` (2,23 Gio, format gzip non découpable) a été convertie une seule fois sur un cluster de 2 workers (`pr-test`) avec `.repartition(96)` avant écriture des liens :
+
+* **Durée totale du job Dataproc (`prepare_graphe.py`) :** **15 min 22 s** (`921,8 s`, de `13:12:12` à `13:27:34` UTC).
+
+* **Volume généré :** 96 fichiers Parquet dans `liens/` (`163 380 007` arêtes), plus `pages/` (`13 685 337` sommets), `degres/` et `titres/`.
+
+### Temps d'exécution des benchmarks (20 itérations)
+
+| Algorithme | Workers (`n2-highmem-4`) | Executors demandés (`2 vCPU`) | Préparation (s) | Total 20 itérations (s) | Temps moyen / tour (s) | Accélération / tour (vs 2n) | 
+| ----- | ----- | ----- | ----- | ----- | ----- | ----- | 
+| **PageRank (PR)** | 2 | 4 | 88,64 | 794,67 | 39,73 | $1{,}00\times$ | 
+| **PageRank (PR)** | 4 | 8 | 68,64 | 502,85 | 25,14 | $1{,}58\times$ | 
+| **PageRank (PR)** | 6 | 12 | 60,17 | 432,56 | 21,63 | $1{,}84\times$ | 
+| **PPR (Nantes)** | 2 | 4 | 86,04 | 859,54 | 42,98 | $1{,}00\times$ | 
+| **PPR (Nantes)** | 4 | 8 | 64,27 | 506,65 | 25,33 | $1{,}70\times$ | 
+| **PPR (Nantes)** | 6 | 12 | 56,46 | 378,24 | 18,91 | $2{,}27\times$ | 
+
+*(Écriture des rangs finaux sur GCS :* $\approx 7{,}7$ *à* $9{,}9\text{ s}$ *selon la taille du cluster.)*
+
+**Analyse de la scalabilité.**
+
+* **Passage de 2 à 4 workers (**$\times 2$ **ressources) :** le temps par itération chute de `39,73 s` à `25,14 s` en PR ($1{,}58\times$) et de `42,98 s` à `25,33 s` en PPR ($1{,}70\times$).
+
+* **Passage de 2 à 6 workers (**$\times 3$ **ressources) :** l'accélération atteint $1{,}84\times$ en PR (`21,63 s/tour`) et $2{,}27\times$ en PPR (`18,91 s/tour`).
+
+* **Causes de l'accélération sous-linéaire.** Nous ne l'avons pas profilée ; les causes plausibles sont : (i) des coûts fixes par itération, car chaque tour lance plusieurs jobs Spark (deux `localCheckpoint(eager=True)`, la lecture de la masse des puits avec `.first()`, la somme de contrôle) dont le coût de planification et de synchronisation ne diminue pas avec le nombre de nœuds ; (ii) le shuffle d'agrégation des 163 millions de contributions, limité par le réseau, et le tri local des contributions avant la jointure de mise à jour ; (iii) un éventuel déséquilibre des partitions dû aux pages à très fort degré entrant (par exemple *United States*), dont la partition devient la plus lente.
+
+* **Bruit de mesure.** Chaque configuration est mesurée une seule fois, avec une variation d'environ $\pm 15\,\%$ d'un tour à l'autre. L'écart entre PR et PPR à 6 nœuds ($1{,}84\times$ contre $2{,}27\times$) est de cet ordre et n'est pas interprété.
 
 ## Plan d'exécution d'une itération et partitionnement
 
-Commande : `--show-plan` (plans de la première et de la dernière itération ; AQE désactivée, `autoBroadcastJoinThreshold=-1`). Extrait du plan d'agrégation (itération 1, `resultats/pr_plans.log`), sans les sous-plans de préparation :
+Extrait simplifié (les sous-arbres `InMemoryRelation`, qui décrivent la préparation exécutée une seule fois lors de la mise en cache, sont omis) du plan physique réel enregistré sur le cluster à 6 nœuds (`resultats/pr_6n.log`, `--show-plan`, `partitions=96`, AQE désactivée) :
 
-```text
-HashAggregate(keys=[source], functions=[sum(contribution)])
-+- Exchange hashpartitioning(source, 32)                    <-- LE SEUL SHUFFLE de l'itération
-   +- HashAggregate(keys=[source], functions=[partial_sum(contribution)])
+```
+=== PLAN AGREGATION (iteration 1) ===
+*(6) HashAggregate(keys=[source#248L], functions=[sum(contribution#249)])
++- Exchange hashpartitioning(source#248L, 96), ENSURE_REQUIREMENTS, [plan_id=291]   <-- SEUL SHUFFLE de l'itération
+   +- *(5) HashAggregate(keys=[source#248L], functions=[partial_sum(contribution#249)])
       +- Union
-         :- Project [destination AS source, rang / degre AS contribution]
-         :  +- SortMergeJoin [source], [source], Inner       <-- jointure liens/rangs : AUCUN Exchange
-         :     :- InMemoryTableScan [source, destination, degre]   (liens, caches, repartitionnes par source)
-         :     +- Project [source, rang]
-         :        +- Scan ExistingRDD [source, degre, rang]        (rangs, apres localCheckpoint)
-         +- Project [-1 AS source, rang AS contribution]    (masse des pages sans lien sortant, cle -1)
-            +- Filter (degre = 0)
-               +- Scan ExistingRDD [source, degre, rang]
+         :- *(3) Project [destination#1L AS source#248L, (rang#195 / cast(degre#10L as double)) AS contribution#249]
+         :  +- *(3) SortMergeJoin [source#0L], [source#6L], Inner                    <-- jointure liens/rangs : AUCUN Exchange
+         :     :- *(1) Filter isnotnull(source#0L)
+         :     :  +- InMemoryTableScan [source#0L, destination#1L, degre#10L]         (liens cachés, partitionnés par source)
+         :     +- *(2) Project [source#6L, rang#195]
+         :        +- *(2) Filter isnotnull(source#6L)
+         :           +- *(2) Scan ExistingRDD[source#6L,degre#18L,rang#195]           (rangs après localCheckpoint)
+         +- *(4) Project [-1 AS source#252L, rang#258 AS contribution#253]          (masse des puits sur clé -1)
+            +- *(4) Filter (degre#257L = 0)
+               +- *(4) Scan ExistingRDD[source#256L,degre#257L,rang#258]
+
+=== PLAN MISE A JOUR (iteration 1) ===
+*(2) Project [source#6L, degre#18L, (1.0960636190398527E-8 + (0.85 * (coalesce(recu#264, 0.0) + 8.767225157180713E-11))) AS rang#351]
++- *(2) SortMergeJoin [source#6L], [source#248L], LeftOuter                          <-- mise à jour : AUCUN Exchange
+   :- InMemoryTableScan [source#6L, degre#18L]
+   +- *(1) Sort [source#248L ASC NULLS FIRST], false, 0
+      +- *(1) Filter (isnotnull(source#248L) AND NOT (source#248L = -1))
+         +- *(1) Scan ExistingRDD[source#248L,recu#264]
+
 ```
 
-Le plan de mise à jour (`pages_degres` ⟕ contributions reçues) est une `SortMergeJoin LeftOuter` entre `InMemoryTableScan` et `Scan ExistingRDD`, également **sans `Exchange`**. Les `Sort` visibles sont locaux à chaque partition.
+* **Co-partitionnement et suppression des shuffles sur les jointures :** avant la boucle, les tables `liens` et `pages_degres` sont partitionnées par `repartition(96, "source")` et mises en cache (`MEMORY_AND_DISK`), tout comme le vecteur initial des rangs. Lors de chaque itération, la jointure `SortMergeJoin` entre `liens` et `rangs` sur `source` s'exécute **localement, sans `Exchange` ni `Sort`** : le cache et le résultat du `localCheckpoint` conservent le partitionnement et l'ordre par `source` de leur calcul d'origine, et Spark les reconnaît comme déjà conformes. Dans la jointure de mise à jour, seule la table des contributions reçues subit un `Sort` local, sans `Exchange`. L'unique shuffle de l'itération est `Exchange hashpartitioning(source, 96)`, qui regroupe les contributions vers leurs pages de destination (ainsi que la masse des pages sans lien sortant via la clé fictive `-1`). Les `Exchange` visibles sous `InMemoryRelation` appartiennent à la préparation des tables, exécutée une fois, pas à chaque itération.
 
-**Méthode (co-partitionnement).** Les DataFrames n'ont pas de `partitionBy` comme les RDD : on `repartition(32, "source")` à la fois les liens (porteurs de `degre`) et les rangs, puis on les met en cache (`MEMORY_AND_DISK`). La jointure liens/rangs se fait sur `source` : les deux côtés ont déjà le même partitionnement, donc pas de shuffle. Les contributions sont émises vers la page de destination ; leur regroupement (`groupBy(destination)`) est l'unique `Exchange` de l'itération. La masse des pages sans lien sortant est envoyée vers une clé fictive `-1` et sommée **dans la même agrégation** (pas de job supplémentaire).
+* **Un seul shuffle par itération, sur l'algorithme.** La somme de contrôle des rangs (`rangs.agg(sum)`) ajoute un petit `Exchange` vers une seule partition, d'un volume négligeable, qui ne fait pas partie du calcul.
 
-**Coupure de la lignée.** À chaque tour, `localCheckpoint(eager=True)` matérialise les contributions reçues puis les nouveaux rangs : le plan est remplacé par un `Scan ExistingRDD`, il ne s'allonge donc pas d'une itération à l'autre. Preuve que le partitionnement est conservé : le plan de l'**itération 3** a la même forme que celui de l'itération 1 (un seul `Exchange`, aucun sous les jointures, rangs lus en `Scan ExistingRDD`). `localCheckpoint` stocke les blocs sur les exécuteurs : il n'offre pas de reprise après la perte d'un exécuteur (ce qu'un `checkpoint()` fiable sur stockage partagé permettrait, au prix de temps d'écriture).
+* **Coupure de la lignée :** `localCheckpoint(eager=True)` matérialise les contributions puis les nouveaux rangs à chaque tour sous forme de `Scan ExistingRDD`. Les plans des itérations 1 et 3, enregistrés dans `resultats/pr_2n_3it_noaqe.log`, ont exactement la même structure ; seuls changent les identifiants d'expressions (`source#248L` devient `source#578L`, `rang#195` devient `rang#516`) et les `plan_id`.
 
-**Précisions honnêtes.**
-- Les `Exchange` visibles plus bas dans l'`InMemoryRelation` appartiennent au plan de **construction du cache** (`repartition` initial, jointure liens ⋈ degrés) : ils sont exécutés **une seule fois**, pas à chaque itération (mêmes `plan_id` aux itérations 1 et 3).
-- `explain()` est statique. Les calculs annexes (somme des rangs, extraction de la masse des puits, tri du top 10) ajoutent de petites agrégations qui ne font pas partie de l'algorithme. Le nombre de shuffles **réellement exécutés**, relevé dans la Spark UI, n'est pas documenté ici.
-- Le comportement avec AQE activée (`--aqe`) n'a pas été testé.
+### Captures de la Spark UI
+
+Captures prises sur le test de 3 itérations en PR (cluster de 2 workers, AQE désactivée, 96 partitions), et non sur les benchmarks de 2, 4 et 6 nœuds.
+
+**Exécuteurs.** Les 4 exécuteurs demandés (`spark.executor.instances = 4`) ont bien été alloués : 2 par worker (`pr-analyse-w-0` et `pr-analyse-w-1`), 2 cœurs chacun, soit 8 cœurs au total (`Active(5)` inclut le driver). Sur l'ensemble de l'application, la Spark UI indique 18,1 Gio lus en entrée et 5,3 Gio de shuffle lus et écrits.
+
+![Spark UI, onglet Executors](docs/img/spark_ui_executors.png)
+
+**Jointure de mise à jour (itération 3).** Le plan texte de la requête contient la ligne suivante : le résultat du `localCheckpoint` garde son partitionnement par `source` en 96 partitions.
+
+```
+Arguments: [source#578L, recu#594], MapPartitionsRDD[133] at localCheckpoint at NativeMethodAccessorImpl.java:0, ExistingRDD, hashpartitioning(source#578L, 96)
+```
+
+Dans le schéma, la jointure `SortMergeJoin` (en bas) reçoit le cache `InMemoryTableScan` (13 685 337 pages) et les contributions reçues (`Scan ExistingRDD`, `Filter`, `Sort`) **sans aucun `Exchange` entre les deux** ; le `Sort` ne déborde pas sur disque (`spill size` : 0,0 B). Les `Exchange` du haut du schéma appartiennent à la construction du cache (`InMemoryRelation`), exécutée une seule fois, et non à chaque itération.
+
+![Spark UI, onglet SQL : jointure de mise à jour](docs/img/spark_ui_sql_mise_a_jour.png)
+
+**Stages.** Liste des 41 stages du test. Chaque itération enchaîne des stages de matérialisation (`localCheckpoint`) et de courts stages `first` (lecture de la masse des puits) ; ce sont les stages de matérialisation qui lisent et écrivent les données de shuffle, de l'ordre du Go.
+
+![Spark UI, onglet Stages](docs/img/spark_ui_stages.jpeg)
+
+### Effet de l'AQE (Adaptive Query Execution)
+
+Le sujet signale que l'AQE peut changer le plan. Test sur le graphe complet, cluster de 2 workers, 3 itérations, PR, avec (`--aqe`) et sans AQE (logs : `resultats/pr_2n_3it_noaqe.log` et `resultats/pr_2n_3it_aqe.log`) :
+
+| | AQE désactivée | AQE activée | 
+| ----- | ----- | ----- | 
+| `Exchange` par itération (plans affichés) | **1** (agrégation) | **3** (agrégation + côté rangs de la jointure d'agrégation + côté contributions de la jointure de mise à jour) | 
+| Préparation (s) | 78,82 | 79,68 | 
+| Durée des itérations 1, 2, 3 (s) | 41,41 ; 46,26 ; 47,32 | 39,53 ; 44,62 ; 46,36 | 
+| Temps moyen / tour (s) | 45,00 | 43,50 | 
+| Rangs du top 10 | identiques | identiques (écarts relatifs d'au plus $10^{-15}$) | 
+
+Avec l'AQE, le plan est enveloppé dans un `AdaptiveSparkPlan` et les `Scan ExistingRDD` issus du checkpoint sont précédés d'un `Sort` **et d'un `Exchange hashpartitioning(source, 96)`** : le partitionnement conservé par le checkpoint n'est visiblement plus reconnu, et la propriété « un seul shuffle par itération » n'est plus garantie. Les temps par tour restent comparables (43,5 s contre 45,0 s, dans la marge de variation) ; nous n'avons pas mesuré le coût propre de ces `Exchange` supplémentaires. C'est pour obtenir un plan stable que les benchmarks ont été réalisés avec l'AQE désactivée. Ces temps ne sont pas comparables à ceux du tableau principal (3 itérations seulement). Le plan AQE affiché porte la mention `isFinalPlan=false` : il s'agit du plan avant exécution, et le plan finalement exécuté se lit dans l'onglet SQL de la Spark UI.
 
 ## Organisation du dépôt
 
-```text
+```
 src/
-  pagerank_wikipedia.py    # PR/PPR : --mode, --iterations, --partitions, --show-plan, --input, --output, --aqe
-  prepare_graphe.py        # TSV découpé -> Parquet (liens, pages, degrés, titres)
-  analyser_resultats.py    # top 20 PR / PPR / PPR÷PR avec titres + étude du seuil
-  verifier_wikipedia10.py  # schémas et contrôle de Nantes
-exemples/                  # graphe jouet de 6 pages (PR, PPR, ratio)
-experiences/               # test_pr_shuffle.py, test_ppr_shuffle.py (20 000 liens, 20 itérations)
-tests/                     # test_networkx.py ; test_formule_python.py (assertions)
+  pagerank_wikipedia.py    # Calcul PR et PPR : --mode, --iterations, --partitions, --show-plan, --input, --output, --aqe
+  prepare_graphe.py        # Conversion TSV/CSV.GZ -> Parquet (liens, pages, degres, titres) avec repartition(96)
+  analyser_resultats.py    # Extraction des Top 20 PR, PPR, PPR/PR et étude de sensibilité du seuil
+  diagnostic_ratio.py      # Diagnostic du PPR/PR : degré entrant, titres jumeaux, plancher de PR
+  verifier_wikipedia10.py  # Vérification des schémas et présence de Nantes
+resultats/
+  pr_2n.log, pr_4n.log, pr_6n.log       # Logs complets et plans physiques PR (2, 4, 6 workers)
+  ppr_2n.log, ppr_4n.log, ppr_6n.log    # Logs complets et plans physiques PPR (2, 4, 6 workers)
+  classements_2018.log                  # Sortie brute des classements Top 20 et étude du seuil
+  diagnostic_ratio.log                  # Diagnostic du classement PPR/PR et classements avec plancher de PR
+  pr_2n_3it_noaqe.log, pr_2n_3it_aqe.log # Test AQE : 3 itérations PR sur 2 workers, sans puis avec AQE
+docs/img/                  # Captures de la Spark UI (exécuteurs, SQL, stages) du test de 3 itérations
 scripts/                   # creer_echantillon_10pct.sh, fragmenter_complet.sh, benchmark.sh
-docs/RESULTATS.md          # résultats détaillés
+tests/                     # test_networkx.py, test_formule_python.py
+exemples/                  # Graphe jouet de 6 pages
+experiences/               # Tests unitaires de shuffle (test_pr_shuffle.py, test_ppr_shuffle.py)
+
 ```
 
-`data/`, `resultats/` et `.venv/` sont exclus de Git. Le programme termine par une ligne `RESULTAT;...` (temps, somme des rangs) facile à extraire des logs.
+## Reproduire sur Google Cloud Dataproc
 
-## Reproduire
+```
+export REGION="europe-west9"
+export BUCKET="gs://pagerank-2026-data"
+export IMAGE="2.2.90-debian12"   # image relevée sur le cluster d'analyse (Spark 3.5.3)
 
-Depuis la racine du dépôt :
+# Création d'un cluster : $1 = nom, $2 = nombre de workers (n2-highmem-4)
+creer_cluster() {
+  gcloud dataproc clusters create "$1" \
+    --region=$REGION --num-workers="$2" --image-version=$IMAGE \
+    --master-machine-type=n2-standard-4 --worker-machine-type=n2-highmem-4 \
+    --master-boot-disk-size=100GB --worker-boot-disk-size=200GB \
+    --max-idle=20m --enable-component-gateway \
+    --properties="spark:spark.dynamicAllocation.enabled=false,spark:spark.executor.instances=$((2*$2)),spark:spark.executor.cores=2,spark:spark.executor.memory=10g,spark:spark.executor.memoryOverhead=2g,spark:spark.driver.memory=6g"
+}
 
-```bash
-python3 -m venv .venv && source .venv/bin/activate
-python -m pip install -r requirements.txt        # pyspark==4.3.0, networkx==3.7
+# 1. Conversion de l'archive brute en Parquet (96 partitions), sur 2 workers
+creer_cluster pr-test 2
+gcloud dataproc jobs submit pyspark src/prepare_graphe.py \
+  --cluster=pr-test --region=$REGION -- \
+  --input-glob "$BUCKET/raw/2018/*.csv.gz" --output $BUCKET/parquet_full --partitions 96
+gcloud dataproc clusters delete pr-test --region=$REGION --quiet
 
-# 1. Données : placer enwiki.wikilink_graph.2018-03-01.csv.gz dans data/wiki/ (Zenodo 2539424)
-bash scripts/creer_echantillon_10pct.sh           # échantillon de 10 % des liens (awk, srand(42))
-python src/prepare_graphe.py --master "local[2]" --output data/wiki/parquet10b
+# 2. Benchmarks sur N in {2, 4, 6} workers
+mkdir -p resultats
+for N in 2 4 6; do
+  creer_cluster pr-$N $N
+  for MODE in pr ppr; do
+    gcloud dataproc jobs submit pyspark src/pagerank_wikipedia.py \
+      --cluster=pr-$N --region=$REGION -- \
+      --mode $MODE --iterations 20 --partitions 96 --show-plan \
+      --input $BUCKET/parquet_full --output $BUCKET/out/${MODE}_${N}n \
+      2>&1 | tee resultats/${MODE}_${N}n.log
+  done
+  gcloud dataproc clusters delete pr-$N --region=$REGION --quiet
+done
 
-# 2. Calcul (le même code pour PR et PPR)
-spark-submit --master "local[2]" --driver-memory 6g \
-  --conf spark.cleaner.periodicGC.interval=15s \
-  src/pagerank_wikipedia.py --mode pr  --iterations 20 --partitions 32 \
-  --input data/wiki/parquet10 --output resultats/pr_10pct_20
-spark-submit --master "local[2]" --driver-memory 6g \
-  --conf spark.cleaner.periodicGC.interval=15s \
-  src/pagerank_wikipedia.py --mode ppr --iterations 20 --partitions 32 \
-  --input data/wiki/parquet10 --output resultats/ppr_10pct_20
+# 3. Classements, diagnostic du PPR/PR et test AQE (cluster de 2 workers)
+creer_cluster pr-analyse 2
 
-# 3. Classements
-spark-submit --master "local[2]" --driver-memory 4g src/analyser_resultats.py \
-  --pr resultats/pr_10pct_20 --ppr resultats/ppr_10pct_20 \
-  --titres data/wiki/parquet10b/titres --sortie-md resultats/classements_10pct.md
+gcloud dataproc jobs submit pyspark src/analyser_resultats.py \
+  --cluster=pr-analyse --region=$REGION -- \
+  --pr $BUCKET/out/pr_6n --ppr $BUCKET/out/ppr_6n \
+  --titres $BUCKET/parquet_full/titres \
+  2>&1 | tee resultats/classements_2018.log
+
+gcloud dataproc jobs submit pyspark src/diagnostic_ratio.py \
+  --cluster=pr-analyse --region=$REGION -- \
+  --pr $BUCKET/out/pr_6n --ppr $BUCKET/out/ppr_6n \
+  --titres $BUCKET/parquet_full/titres --liens $BUCKET/parquet_full/liens \
+  2>&1 | tee resultats/diagnostic_ratio.log
+
+gcloud dataproc jobs submit pyspark src/pagerank_wikipedia.py \
+  --cluster=pr-analyse --region=$REGION -- \
+  --mode pr --iterations 3 --partitions 96 --show-plan \
+  --input $BUCKET/parquet_full --output $BUCKET/out_test/pr_noaqe \
+  2>&1 | tee resultats/pr_2n_3it_noaqe.log
+
+gcloud dataproc jobs submit pyspark src/pagerank_wikipedia.py \
+  --cluster=pr-analyse --region=$REGION -- \
+  --mode pr --iterations 3 --partitions 96 --show-plan --aqe \
+  --input $BUCKET/parquet_full --output $BUCKET/out_test/pr_aqe \
+  2>&1 | tee resultats/pr_2n_3it_aqe.log
+
+gcloud dataproc clusters delete pr-analyse --region=$REGION --quiet
 ```
 
-Notes : (i) les calculs lisent `data/wiki/parquet10` (16 344 757 liens) et les **titres** viennent d'une préparation refaite (`parquet10b`, lecture TSV avec `quote=""` car des titres contiennent des guillemets) ; les titres des pages classées sont tous présents. (ii) Le sujet demande de ne pas lire le `.gz` directement avec Spark (non découpable) : `fragmenter_complet.sh` découpe le graphe **complet** en fragments TSV pour une lecture parallèle sur un cluster. (iii) `scripts/benchmark.sh` automatise PR puis PPR sur un cluster Standalone (un exécuteur par nœud, 32 vCPU maximum) ; il n'a **pas** été exécuté faute de cluster.
+Les clusters de la conversion et des benchmarks ont été créés sans fixer l'image, avec l'image Dataproc par défaut de l'époque (Spark 3.5.3) ; `--image-version` permet de reproduire l'environnement à l'identique.
 
-## Limites
+## Limites et remarques méthodologiques
 
-- **Échantillon de 10 % des liens**, pas le graphe complet de 2018 : classements non transposables tels quels au Wikipédia complet. L'échantillon dépend de l'implémentation d'`awk`.
-- **Pas de benchmark 2 / 4 / 6 nœuds** : aucun cluster n'était disponible. Les temps ci-dessus viennent d'une seule machine en `local[2]` ; ils ne mesurent ni la scalabilité horizontale ni le coût réseau des shuffles.
-- Prétraitement TSV → Parquet non chronométré pour l'échantillon ; Spark UI (shuffles réellement exécutés) et AQE non documentés.
-- **Bonus** (instantané 2008) non réalisé.
-- Le seuil 1/N du rapport PPR/PR est un choix conventionnel (étude de sensibilité sur les effectifs seulement).
-- Aucun essai de répétition des mesures : les temps par itération varient de ±20 % environ d'un tour à l'autre (voir min–max).
+* **Captures d'écran Spark UI :** elles portent sur le test de 3 itérations sur 2 workers, pas sur les benchmarks de 2, 4 et 6 nœuds, et ne montrent que la jointure de mise à jour, les stages et les exécuteurs. La preuve du shuffle unique de l'agrégation par destination repose sur les plans texte des logs (`--show-plan`). Le nombre d'exécuteurs a été relevé dans la Spark UI pour 2 workers (4 exécuteurs) ; pour 4 et 6 workers, 8 et 12 exécuteurs ont été demandés mais non relevés.
+
+* **Bonus 2008 :** la comparaison temporelle avec l'instantané Wikipédia de 2008 n'a pas été réalisée afin de préserver le crédit étudiant GCP après les six exécutions complètes sur 2018.
+
+* **Répétabilité :** chaque configuration $(N, \text{mode})$ a été mesurée une seule fois sur 20 itérations ($\pm 15\,\%$ de variation naturelle d'un tour à l'autre). Le test de l'AQE porte sur 3 itérations, un seul cluster de 2 workers et une seule exécution par mode.
+
+* **Choix des seuils :** le seuil $\text{PPR} \ge 1/N$ (comparaison au surfeur uniforme) et le plancher $\text{PR} \ge 1/N$ sont des conventions. Le plancher détermine le haut du classement PPR/PR (le top 20 est identique pour $\text{PPR} \ge 1/N$ et $\text{PPR} \ge 10/N$) ; un plancher plus haut donnerait un autre top 20, que nous n'avons pas calculé.
+
+* **Qualité du graphe :** l'instantané contient des nœuds qui sont des variantes de titre (casse, accents) de pages existantes, avec un seul lien entrant (exemples : *Ile de Nantes*, *Chateau des Ducs de Bretagne*). Les redirections ne sont donc pas toutes résolues. PR et PPR sont calculés sur le graphe tel que fourni ; ces nœuds ne sont écartés que dans le classement PPR/PR, par le plancher de PR.
+
+* **Versions :** `requirements.txt` fixe `pyspark==4.3.0` pour l'exécution locale ; les benchmarks et analyses sur Dataproc ont tourné sur Spark 3.5.3.
 
 ## Références
 
-Brin & Page (1998) ; Page, Brin, Motwani & Winograd (1999) ; Haveliwala (2002) ; Gleich (2015) ; Zaharia et al., RDD (NSDI 2012) ; Armbrust et al., Spark SQL (SIGMOD 2015) ; Consonni, Laniado & Montresor, WikiLinkGraphs (ICWSM 2019, doi:10.5281/zenodo.2539424).
+Brin & Page (1998) ; Page, Brin, Motwani & Winograd (1999) ; Haveliwala (2002) ; Gleich (2015) ; Zaharia et al., *Resilient Distributed Datasets* (NSDI 2012) ; Armbrust et al., *Spark SQL* (SIGMOD 2015) ; Consonni, Laniado & Montresor, *WikiLinkGraphs* (ICWSM 2019, `doi:10.5281/zenodo.2539424`).

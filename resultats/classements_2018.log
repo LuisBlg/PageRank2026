@@ -1,0 +1,160 @@
+Job [9c6f2f5ef4fa45b2a38ea347d67be0ff] submitted.
+Waiting for job output...
+26/11/28 16:43:37 INFO SparkEnv: Registering MapOutputTracker
+26/11/28 16:43:38 INFO SparkEnv: Registering BlockManagerMaster
+26/11/28 16:43:38 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+26/11/28 16:43:38 INFO SparkEnv: Registering OutputCommitCoordinator
+26/11/28 16:43:39 INFO MetricsConfig: Loaded properties from hadoop-metrics2.properties
+26/11/28 16:43:39 INFO MetricsSystemImpl: Scheduled Metric snapshot period at 10 second(s).
+26/11/28 16:43:39 INFO MetricsSystemImpl: google-hadoop-file-system metrics system started
+26/11/28 16:43:39 INFO DataprocSparkPlugin: Registered 188 driver metrics
+26/11/28 16:43:41 INFO DefaultNoHARMFailoverProxyProvider: Connecting to ResourceManager at pr-analyse-m.europe-west9-a.c.page-rank-2026.internal./10.200.0.25:8032
+26/11/28 16:43:41 INFO AHSProxy: Connecting to Application History server at pr-analyse-m.europe-west9-a.c.page-rank-2026.internal./10.200.0.25:10200
+26/11/28 16:43:43 INFO Configuration: resource-types.xml not found
+26/11/28 16:43:43 INFO ResourceUtils: Unable to find 'resource-types.xml'.
+26/11/28 16:43:44 INFO YarnClientImpl: Submitted application application_1795884155987_0001
+26/11/28 16:43:45 INFO DefaultNoHARMFailoverProxyProvider: Connecting to ResourceManager at pr-analyse-m.europe-west9-a.c.page-rank-2026.internal./10.200.0.25:8030
+26/11/28 16:43:47 INFO GoogleCloudStorageImpl: Ignoring exception of type GoogleJsonResponseException; verified object already exists with desired state.
+26/11/28 16:43:47 INFO GoogleHadoopOutputStream: hflush(): No-op due to rate limit (RateLimiter[stableRate=0.2qps]): readers will *not* yet see flushed data for gs://dataproc-temp-europe-west9-139185569096-2bdwk2zt/3a59b504-c4d4-4d64-a660-80a33f42229a/spark-job-history/application_1795884155987_0001.inprogress [CONTEXT ratelimit_period="1 MINUTES" ]
+26/11/28 16:44:02 WARN SimpleTableFunctionRegistry: The function read_files replaced a previously registered function.
+Nombre de pages (PR inter PPR) : 13685337
+Somme PR  : 0.9999999999998594
+Somme PPR : 0.9999999999999994
+
+Seuil PPR retenu : 7.307e-08 (1/N = 7.307e-08)
+
+=== ETUDE DU SEUIL ===
+facteur (x 1/N) | seuil        | pages conservees
+              0 | 0.000e+00 | 7805674
+            0.1 | 7.307e-09 | 3039348
+              1 | 7.307e-08 | 876341
+             10 | 7.307e-07 | 137653
+            100 | 7.307e-06 | 12501
+           1000 | 7.307e-05 | 846
+
+Pages : 13685337 ; seuil PPR/PR : 7.307e-08
+
+### Etude du seuil
+
+| facteur (x 1/N) | seuil | pages conservees |
+|--:|--:|--:|
+| 0 | 0.000e+00 | 7805674 |
+| 0.1 | 7.307e-09 | 3039348 |
+| 1 | 7.307e-08 | 876341 |
+| 10 | 7.307e-07 | 137653 |
+| 100 | 7.307e-06 | 12501 |
+| 1000 | 7.307e-05 | 846 |
+
+### Top PageRank classique
+
+| # | Page | ID | PR | PPR | PPR/PR |
+|--:|---|--:|--:|--:|--:|
+| 1 | United States | 3434750 | 1.415e-03 | 1.038e-03 | 0.733 |
+| 2 | World War II | 32927 | 6.551e-04 | 1.061e-03 | 1.62 |
+| 3 | United Kingdom | 31717 | 6.188e-04 | 8.073e-04 | 1.3 |
+| 4 | Germany | 11867 | 5.575e-04 | 8.251e-04 | 1.48 |
+| 5 | The New York Times | 30680 | 5.273e-04 | 4.178e-04 | 0.792 |
+| 6 | Association football | 10568 | 5.261e-04 | 2.252e-04 | 0.428 |
+| 7 | List of sovereign states | 68253 | 5.239e-04 | 1.661e-04 | 0.317 |
+| 8 | Race and ethnicity in the United States Census | 273285 | 5.002e-04 | 1.393e-04 | 0.279 |
+| 9 | India | 14533 | 4.917e-04 | 2.982e-04 | 0.607 |
+| 10 | Canada | 5042916 | 4.687e-04 | 5.375e-04 | 1.15 |
+| 11 | New York City | 645042 | 4.434e-04 | 3.243e-04 | 0.731 |
+| 12 | Animal | 11039790 | 4.123e-04 | 7.788e-05 | 0.189 |
+| 13 | Catholic Church | 606848 | 4.095e-04 | 5.752e-04 | 1.4 |
+| 14 | China | 5405 | 4.064e-04 | 3.218e-04 | 0.792 |
+| 15 | Australia | 4689264 | 3.971e-04 | 2.580e-04 | 0.65 |
+| 16 | Italy | 14532 | 3.876e-04 | 6.887e-04 | 1.78 |
+| 17 | London | 17867 | 3.850e-04 | 5.575e-04 | 1.45 |
+| 18 | Japan | 15573 | 3.827e-04 | 2.359e-04 | 0.616 |
+| 19 | Russia | 25391 | 3.798e-04 | 2.404e-04 | 0.633 |
+| 20 | England | 9316 | 3.797e-04 | 5.858e-04 | 1.54 |
+
+### Top PPR depuis Nantes
+
+| # | Page | ID | PR | PPR | PPR/PR |
+|--:|---|--:|--:|--:|--:|
+| 1 | Nantes | 67453 | 1.082e-05 | 1.522e-01 | 1.41e+04 |
+| 2 | Departments of France | 38523 | 2.035e-04 | 1.909e-03 | 9.38 |
+| 3 | Communes of France | 410219 | 1.936e-04 | 1.691e-03 | 8.74 |
+| 4 | Paris | 22989 | 2.580e-04 | 1.222e-03 | 4.74 |
+| 5 | World War II | 32927 | 6.551e-04 | 1.061e-03 | 1.62 |
+| 6 | Loire-Atlantique | 90579 | 3.423e-06 | 1.047e-03 | 306 |
+| 7 | Loire | 31464821 | 8.835e-06 | 1.040e-03 | 118 |
+| 8 | United States | 3434750 | 1.415e-03 | 1.038e-03 | 0.733 |
+| 9 | Brittany | 38748 | 2.270e-05 | 8.418e-04 | 37.1 |
+| 10 | Pays de la Loire | 198748 | 7.271e-06 | 8.362e-04 | 115 |
+| 11 | Germany | 11867 | 5.575e-04 | 8.251e-04 | 1.48 |
+| 12 | United Kingdom | 31717 | 6.188e-04 | 8.073e-04 | 1.3 |
+| 13 | Communes of the Loire-Atlantique department | 196444 | 1.187e-06 | 7.648e-04 | 644 |
+| 14 | Prefectures in France | 74493 | 1.221e-05 | 7.195e-04 | 58.9 |
+| 15 | Italy | 14532 | 3.876e-04 | 6.887e-04 | 1.78 |
+| 16 | Marseille | 40888948 | 3.237e-05 | 6.808e-04 | 21 |
+| 17 | Latin | 17730 | 3.098e-04 | 6.648e-04 | 2.15 |
+| 18 | Nantes Metropolis | 1570341 | 2.660e-07 | 6.444e-04 | 2.42e+03 |
+| 19 | French Revolution | 11188 | 8.152e-05 | 6.378e-04 | 7.82 |
+| 20 | Spain | 26667 | 3.048e-04 | 5.994e-04 | 1.97 |
+
+### Top PPR/PR (PPR >= 7.307e-08)
+
+| # | Page | ID | PR | PPR | PPR/PR |
+|--:|---|--:|--:|--:|--:|
+| 1 | Nantes | 67453 | 1.082e-05 | 1.522e-01 | 1.41e+04 |
+| 2 | Brittany (region) | 2426951 | 2.672e-08 | 2.211e-04 | 8.28e+03 |
+| 3 | Château des Ducs de Bretagne | 15757179 | 2.672e-08 | 2.211e-04 | 8.28e+03 |
+| 4 | Ile de Nantes | 34872912 | 2.672e-08 | 2.211e-04 | 8.28e+03 |
+| 5 | West France | 18002187 | 2.817e-08 | 2.212e-04 | 7.85e+03 |
+| 6 | Passage Pommeraye | 3126238 | 2.857e-08 | 2.235e-04 | 7.82e+03 |
+| 7 | Coupes de France | 41532084 | 2.853e-08 | 2.212e-04 | 7.75e+03 |
+| 8 | Palais de la Bourse (Nantes) | 27729729 | 3.139e-08 | 2.358e-04 | 7.51e+03 |
+| 9 | Cantons of Nantes | 54412906 | 2.956e-08 | 2.217e-04 | 7.5e+03 |
+| 10 | Paul-Louis Rossi | 24309540 | 3.025e-08 | 2.213e-04 | 7.32e+03 |
+| 11 | Fouace | 42457253 | 3.108e-08 | 2.212e-04 | 7.12e+03 |
+| 12 | Île de Nantes | 32688942 | 6.123e-08 | 4.109e-04 | 6.71e+03 |
+| 13 | Tour Bretagne | 24437379 | 3.569e-08 | 2.279e-04 | 6.38e+03 |
+| 14 | Johanna Rolland | 47475651 | 3.856e-08 | 2.402e-04 | 6.23e+03 |
+| 15 | Order of the Ladies of the Cord | 37841509 | 3.663e-08 | 2.225e-04 | 6.08e+03 |
+| 16 | Estuaire (biennale) | 11586986 | 3.681e-08 | 2.235e-04 | 6.07e+03 |
+| 17 | A Little Tour in France | 3379422 | 3.697e-08 | 2.213e-04 | 5.99e+03 |
+| 18 | Timeline of Nantes | 45138510 | 3.859e-08 | 2.214e-04 | 5.74e+03 |
+| 19 | École de design Nantes Atlantique | 40827317 | 4.417e-08 | 2.319e-04 | 5.25e+03 |
+| 20 | Piriac-sur-Mer | 15810211 | 4.322e-08 | 2.265e-04 | 5.24e+03 |
+
+Job [9c6f2f5ef4fa45b2a38ea347d67be0ff] finished successfully.
+done: true
+driverControlFilesUri: gs://dataproc-staging-europe-west9-139185569096-ifuvuo9m/google-cloud-dataproc-metainfo/3a59b504-c4d4-4d64-a660-80a33f42229a/jobs/9c6f2f5ef4fa45b2a38ea347d67be0ff/
+driverOutputResourceUri: gs://dataproc-staging-europe-west9-139185569096-ifuvuo9m/google-cloud-dataproc-metainfo/3a59b504-c4d4-4d64-a660-80a33f42229a/jobs/9c6f2f5ef4fa45b2a38ea347d67be0ff/driveroutput
+jobUuid: 22271763-8e03-3139-850f-9f58c254f951
+placement:
+  clusterName: pr-analyse
+  clusterUuid: 3a59b504-c4d4-4d64-a660-80a33f42229a
+pysparkJob:
+  args:
+  - --pr
+  - gs://pagerank-2026-data/out/pr_6n
+  - --ppr
+  - gs://pagerank-2026-data/out/ppr_6n
+  - --titres
+  - gs://pagerank-2026-data/parquet_full/titres
+  mainPythonFileUri: gs://dataproc-staging-europe-west9-139185569096-ifuvuo9m/google-cloud-dataproc-metainfo/3a59b504-c4d4-4d64-a660-80a33f42229a/jobs/9c6f2f5ef4fa45b2a38ea347d67be0ff/staging/analyser_resultats.py#1795884207249432
+reference:
+  jobId: 9c6f2f5ef4fa45b2a38ea347d67be0ff
+  projectId: page-rank-2026
+status:
+  state: DONE
+  stateStartTime: '2026-11-28T16:45:20.703563Z'
+statusHistory:
+- state: PENDING
+  stateStartTime: '2026-11-28T16:43:27.418503Z'
+- state: SETUP_DONE
+  stateStartTime: '2026-11-28T16:43:27.509617Z'
+- details: Agent reported job success
+  state: RUNNING
+  stateStartTime: '2026-11-28T16:43:27.791335Z'
+yarnApplications:
+- memoryMbSeconds: '4481150'
+  name: Analyse PR / PPR
+  progress: 1.0
+  state: FINISHED
+  trackingUrl: http://pr-analyse-m.europe-west9-a.c.page-rank-2026.internal.:8088/proxy/application_1795884155987_0001/
+  vcoreSeconds: '728'

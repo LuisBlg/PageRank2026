@@ -1,0 +1,313 @@
+Job [45fd9f420ec14b7e81e76e0a38e8e1dc] submitted.
+Waiting for job output...
+26/11/28 15:24:51 INFO SparkEnv: Registering MapOutputTracker
+26/11/28 15:24:51 INFO SparkEnv: Registering BlockManagerMaster
+26/11/28 15:24:51 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+26/11/28 15:24:51 INFO SparkEnv: Registering OutputCommitCoordinator
+26/11/28 15:24:51 INFO MetricsConfig: Loaded properties from hadoop-metrics2.properties
+26/11/28 15:24:51 INFO MetricsSystemImpl: Scheduled Metric snapshot period at 10 second(s).
+26/11/28 15:24:51 INFO MetricsSystemImpl: google-hadoop-file-system metrics system started
+26/11/28 15:24:52 INFO DataprocSparkPlugin: Registered 188 driver metrics
+26/11/28 15:24:52 INFO DefaultNoHARMFailoverProxyProvider: Connecting to ResourceManager at pr-6-m.europe-west9-a.c.page-rank-2026.internal./10.200.0.22:8032
+26/11/28 15:24:52 INFO AHSProxy: Connecting to Application History server at pr-6-m.europe-west9-a.c.page-rank-2026.internal./10.200.0.22:10200
+26/11/28 15:24:52 INFO Configuration: resource-types.xml not found
+26/11/28 15:24:52 INFO ResourceUtils: Unable to find 'resource-types.xml'.
+26/11/28 15:24:53 INFO YarnClientImpl: Submitted application application_1795878900181_0002
+26/11/28 15:24:54 INFO DefaultNoHARMFailoverProxyProvider: Connecting to ResourceManager at pr-6-m.europe-west9-a.c.page-rank-2026.internal./10.200.0.22:8030
+26/11/28 15:24:56 INFO GoogleCloudStorageImpl: Ignoring exception of type GoogleJsonResponseException; verified object already exists with desired state.
+26/11/28 15:24:56 INFO GoogleHadoopOutputStream: hflush(): No-op due to rate limit (RateLimiter[stableRate=0.2qps]): readers will *not* yet see flushed data for gs://dataproc-temp-europe-west9-139185569096-2bdwk2zt/0d21f0a3-f0f7-4e6a-877d-cc12b4ed34ef/spark-job-history/application_1795878900181_0002.inprogress [CONTEXT ratelimit_period="1 MINUTES" ]
+
+=== CONFIGURATION ===
+Algorithme : ppr
+Iterations : 20
+Partitions : 96
+Entree : gs://pagerank-2026-data/parquet_full
+Sortie : gs://pagerank-2026-data/out/ppr_6n
+AQE : False
+Spark : 3.5.3
+26/11/28 15:25:07 WARN SimpleTableFunctionRegistry: The function read_files replaced a previously registered function.
+Nombre de pages : 13685337
+26/11/28 15:25:23 WARN SimpleTableFunctionRegistry: The function read_files replaced a previously registered function.
+Nombre de liens : 163380007
+Preparation : 56.46 s
+
+=== ITERATION 1 ===
+
+=== PLAN AGREGATION (iteration 1) ===
+== Physical Plan ==
+*(6) HashAggregate(keys=[source#305L], functions=[sum(contribution#306)])
++- Exchange hashpartitioning(source#305L, 96), ENSURE_REQUIREMENTS, [plan_id=336]
+   +- *(5) HashAggregate(keys=[source#305L], functions=[partial_sum(contribution#306)])
+      +- Union
+         :- *(3) Project [destination#1L AS source#305L, (rang#252 / cast(degre#10L as double)) AS contribution#306]
+         :  +- *(3) SortMergeJoin [source#0L], [source#6L], Inner
+         :     :- *(1) Filter isnotnull(source#0L)
+         :     :  +- InMemoryTableScan [source#0L, destination#1L, degre#10L], [isnotnull(source#0L)]
+         :     :        +- InMemoryRelation [source#0L, destination#1L, degre#10L], StorageLevel(disk, memory, 1 replicas)
+         :     :              +- *(5) Project [source#0L, destination#1L, degre#10L]
+         :     :                 +- *(5) SortMergeJoin [source#0L], [source#9L], Inner
+         :     :                    :- *(2) Sort [source#0L ASC NULLS FIRST], false, 0
+         :     :                    :  +- Exchange hashpartitioning(source#0L, 96), ENSURE_REQUIREMENTS, [plan_id=160]
+         :     :                    :     +- *(1) Filter isnotnull(source#0L)
+         :     :                    :        +- *(1) ColumnarToRow
+         :     :                    :           +- FileScan parquet [source#0L,destination#1L] Batched: true, DataFilters: [isnotnull(source#0L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[gs://pagerank-2026-data/parquet_full/liens], PartitionFilters: [], PushedFilters: [IsNotNull(source)], ReadSchema: struct<source:bigint,destination:bigint>
+         :     :                    +- *(4) Sort [source#9L ASC NULLS FIRST], false, 0
+         :     :                       +- Exchange hashpartitioning(source#9L, 96), ENSURE_REQUIREMENTS, [plan_id=169]
+         :     :                          +- *(3) Filter isnotnull(source#9L)
+         :     :                             +- *(3) ColumnarToRow
+         :     :                                +- FileScan parquet [source#9L,degre#10L] Batched: true, DataFilters: [isnotnull(source#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[gs://pagerank-2026-data/parquet_full/degres], PartitionFilters: [], PushedFilters: [IsNotNull(source)], ReadSchema: struct<source:bigint,degre:bigint>
+         :     +- *(2) Project [source#6L, rang#252]
+         :        +- *(2) Filter isnotnull(source#6L)
+         :           +- *(2) Scan ExistingRDD[source#6L,degre#18L,rang#252]
+         +- *(4) Project [-1 AS source#309L, rang#315 AS contribution#310]
+            +- *(4) Filter (degre#314L = 0)
+               +- *(4) Scan ExistingRDD[source#313L,degre#314L,rang#315]
+
+
+Masse sans sortie : 0.0
+
+=== PLAN MISE A JOUR (iteration 1) ===
+== Physical Plan ==
+*(2) Project [source#6L, degre#18L, (CASE WHEN (source#6L = 67453) THEN 0.15000000000000002 ELSE 0.0 END + (0.85 * (coalesce(recu#321, 0.0) + 0.0))) AS rang#408]
++- *(2) SortMergeJoin [source#6L], [source#305L], LeftOuter
+   :- InMemoryTableScan [source#6L, degre#18L]
+   :     +- InMemoryRelation [source#6L, degre#18L], StorageLevel(disk, memory, 1 replicas)
+   :           +- *(5) Project [source#6L, coalesce(degre#10L, 0) AS degre#18L]
+   :              +- *(5) SortMergeJoin [source#6L], [source#9L], LeftOuter
+   :                 :- *(2) Sort [source#6L ASC NULLS FIRST], false, 0
+   :                 :  +- Exchange hashpartitioning(source#6L, 96), ENSURE_REQUIREMENTS, [plan_id=50]
+   :                 :     +- *(1) Project [page#4L AS source#6L]
+   :                 :        +- *(1) ColumnarToRow
+   :                 :           +- FileScan parquet [page#4L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[gs://pagerank-2026-data/parquet_full/pages], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<page:bigint>
+   :                 +- *(4) Sort [source#9L ASC NULLS FIRST], false, 0
+   :                    +- Exchange hashpartitioning(source#9L, 96), ENSURE_REQUIREMENTS, [plan_id=59]
+   :                       +- *(3) Filter isnotnull(source#9L)
+   :                          +- *(3) ColumnarToRow
+   :                             +- FileScan parquet [source#9L,degre#10L] Batched: true, DataFilters: [isnotnull(source#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[gs://pagerank-2026-data/parquet_full/degres], PartitionFilters: [], PushedFilters: [IsNotNull(source)], ReadSchema: struct<source:bigint,degre:bigint>
+   +- *(1) Sort [source#305L ASC NULLS FIRST], false, 0
+      +- *(1) Filter (isnotnull(source#305L) AND NOT (source#305L = -1))
+         +- *(1) Scan ExistingRDD[source#305L,recu#321]
+
+
+Somme des rangs : 1.000000000000
+Duree iteration : 20.19 s
+
+=== ITERATION 2 ===
+Masse sans sortie : 0.0
+Somme des rangs : 1.000000000000
+Duree iteration : 17.58 s
+
+=== ITERATION 3 ===
+Masse sans sortie : 0.0006586429042683913
+Somme des rangs : 1.000000000000
+Duree iteration : 18.55 s
+
+=== ITERATION 4 ===
+Masse sans sortie : 0.0006205233966314649
+Somme des rangs : 1.000000000000
+Duree iteration : 18.72 s
+
+=== ITERATION 5 ===
+Masse sans sortie : 0.00042949500740274477
+Somme des rangs : 1.000000000000
+Duree iteration : 19.40 s
+
+=== ITERATION 6 ===
+Masse sans sortie : 0.0004468624508968865
+Somme des rangs : 1.000000000000
+Duree iteration : 22.13 s
+
+=== ITERATION 7 ===
+Masse sans sortie : 0.0004481080418558051
+Somme des rangs : 1.000000000000
+Duree iteration : 22.25 s
+
+=== ITERATION 8 ===
+Masse sans sortie : 0.00045002687645594755
+Somme des rangs : 1.000000000000
+Duree iteration : 22.71 s
+
+=== ITERATION 9 ===
+Masse sans sortie : 0.0004513819733881809
+Somme des rangs : 1.000000000000
+Duree iteration : 22.01 s
+
+=== ITERATION 10 ===
+Masse sans sortie : 0.00045248406517604903
+Somme des rangs : 1.000000000000
+Duree iteration : 22.72 s
+
+=== ITERATION 11 ===
+Masse sans sortie : 0.0004532323027991115
+Somme des rangs : 1.000000000000
+Duree iteration : 21.27 s
+
+=== ITERATION 12 ===
+Masse sans sortie : 0.00045376504321358187
+Somme des rangs : 1.000000000000
+Duree iteration : 17.94 s
+
+=== ITERATION 13 ===
+Masse sans sortie : 0.0004541350787088818
+Somme des rangs : 1.000000000000
+Duree iteration : 15.43 s
+
+=== ITERATION 14 ===
+Masse sans sortie : 0.0004543962934022603
+Somme des rangs : 1.000000000000
+Duree iteration : 15.47 s
+
+=== ITERATION 15 ===
+Masse sans sortie : 0.00045458038104962187
+Somme des rangs : 1.000000000000
+Duree iteration : 15.79 s
+
+=== ITERATION 16 ===
+Masse sans sortie : 0.00045471006075119464
+Somme des rangs : 1.000000000000
+Duree iteration : 15.46 s
+
+=== ITERATION 17 ===
+Masse sans sortie : 0.0004548018043996352
+Somme des rangs : 1.000000000000
+Duree iteration : 17.81 s
+
+=== ITERATION 18 ===
+Masse sans sortie : 0.0004548665283220941
+Somme des rangs : 1.000000000000
+Duree iteration : 17.27 s
+
+=== ITERATION 19 ===
+Masse sans sortie : 0.0004549123877130987
+Somme des rangs : 1.000000000000
+Duree iteration : 17.16 s
+
+=== ITERATION 20 ===
+
+=== PLAN AGREGATION (iteration 20) ===
+== Physical Plan ==
+*(6) HashAggregate(keys=[source#3440L], functions=[sum(contribution#3441)])
++- Exchange hashpartitioning(source#3440L, 96), ENSURE_REQUIREMENTS, [plan_id=3623]
+   +- *(5) HashAggregate(keys=[source#3440L], functions=[partial_sum(contribution#3441)])
+      +- Union
+         :- *(3) Project [destination#1L AS source#3440L, (rang#3378 / cast(degre#10L as double)) AS contribution#3441]
+         :  +- *(3) SortMergeJoin [source#0L], [source#6L], Inner
+         :     :- *(1) Filter isnotnull(source#0L)
+         :     :  +- InMemoryTableScan [source#0L, destination#1L, degre#10L], [isnotnull(source#0L)]
+         :     :        +- InMemoryRelation [source#0L, destination#1L, degre#10L], StorageLevel(disk, memory, 1 replicas)
+         :     :              +- *(5) Project [source#0L, destination#1L, degre#10L]
+         :     :                 +- *(5) SortMergeJoin [source#0L], [source#9L], Inner
+         :     :                    :- *(2) Sort [source#0L ASC NULLS FIRST], false, 0
+         :     :                    :  +- Exchange hashpartitioning(source#0L, 96), ENSURE_REQUIREMENTS, [plan_id=160]
+         :     :                    :     +- *(1) Filter isnotnull(source#0L)
+         :     :                    :        +- *(1) ColumnarToRow
+         :     :                    :           +- FileScan parquet [source#0L,destination#1L] Batched: true, DataFilters: [isnotnull(source#0L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[gs://pagerank-2026-data/parquet_full/liens], PartitionFilters: [], PushedFilters: [IsNotNull(source)], ReadSchema: struct<source:bigint,destination:bigint>
+         :     :                    +- *(4) Sort [source#9L ASC NULLS FIRST], false, 0
+         :     :                       +- Exchange hashpartitioning(source#9L, 96), ENSURE_REQUIREMENTS, [plan_id=169]
+         :     :                          +- *(3) Filter isnotnull(source#9L)
+         :     :                             +- *(3) ColumnarToRow
+         :     :                                +- FileScan parquet [source#9L,degre#10L] Batched: true, DataFilters: [isnotnull(source#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[gs://pagerank-2026-data/parquet_full/degres], PartitionFilters: [], PushedFilters: [IsNotNull(source)], ReadSchema: struct<source:bigint,degre:bigint>
+         :     +- *(2) Project [source#6L, rang#3378]
+         :        +- *(2) Filter isnotnull(source#6L)
+         :           +- *(2) Scan ExistingRDD[source#6L,degre#18L,rang#3378]
+         +- *(4) Project [-1 AS source#3444L, rang#3450 AS contribution#3445]
+            +- *(4) Filter (degre#3449L = 0)
+               +- *(4) Scan ExistingRDD[source#3448L,degre#3449L,rang#3450]
+
+
+Masse sans sortie : 0.00045494479893626164
+
+=== PLAN MISE A JOUR (iteration 20) ===
+== Physical Plan ==
+*(2) Project [source#6L, degre#18L, (CASE WHEN (source#6L = 67453) THEN 0.15000000000000002 ELSE 0.0 END + (0.85 * (coalesce(recu#3456, 0.0) + CASE WHEN (source#6L = 67453) THEN 4.5494479893626164E-4 ELSE 0.0 END))) AS rang#3543]
++- *(2) SortMergeJoin [source#6L], [source#3440L], LeftOuter
+   :- InMemoryTableScan [source#6L, degre#18L]
+   :     +- InMemoryRelation [source#6L, degre#18L], StorageLevel(disk, memory, 1 replicas)
+   :           +- *(5) Project [source#6L, coalesce(degre#10L, 0) AS degre#18L]
+   :              +- *(5) SortMergeJoin [source#6L], [source#9L], LeftOuter
+   :                 :- *(2) Sort [source#6L ASC NULLS FIRST], false, 0
+   :                 :  +- Exchange hashpartitioning(source#6L, 96), ENSURE_REQUIREMENTS, [plan_id=50]
+   :                 :     +- *(1) Project [page#4L AS source#6L]
+   :                 :        +- *(1) ColumnarToRow
+   :                 :           +- FileScan parquet [page#4L] Batched: true, DataFilters: [], Format: Parquet, Location: InMemoryFileIndex(1 paths)[gs://pagerank-2026-data/parquet_full/pages], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<page:bigint>
+   :                 +- *(4) Sort [source#9L ASC NULLS FIRST], false, 0
+   :                    +- Exchange hashpartitioning(source#9L, 96), ENSURE_REQUIREMENTS, [plan_id=59]
+   :                       +- *(3) Filter isnotnull(source#9L)
+   :                          +- *(3) ColumnarToRow
+   :                             +- FileScan parquet [source#9L,degre#10L] Batched: true, DataFilters: [isnotnull(source#9L)], Format: Parquet, Location: InMemoryFileIndex(1 paths)[gs://pagerank-2026-data/parquet_full/degres], PartitionFilters: [], PushedFilters: [IsNotNull(source)], ReadSchema: struct<source:bigint,degre:bigint>
+   +- *(1) Sort [source#3440L ASC NULLS FIRST], false, 0
+      +- *(1) Filter (isnotnull(source#3440L) AND NOT (source#3440L = -1))
+         +- *(1) Scan ExistingRDD[source#3440L,recu#3456]
+
+
+Somme des rangs : 1.000000000000
+Duree iteration : 18.40 s
+
+=== BILAN ===
+Algorithme : ppr
+Nombre d'iterations : 20
+Temps preparation : 56.46 s
+Temps iterations : 378.24 s
+
+=== TOP 10 ===
++--------+-----+---------------------+
+|source  |degre|rang                 |
++--------+-----+---------------------+
+|67453   |585  |0.15219946991904146  |
+|38523   |604  |0.0019091455070668142|
+|410219  |195  |0.0016909323105278118|
+|22989   |981  |0.0012219076603371896|
+|32927   |1025 |0.0010606051755238939|
+|90579   |54   |0.0010468218599944444|
+|31464821|523  |0.001039580784955957 |
+|3434750 |1466 |0.0010377053333603774|
+|38748   |784  |8.417610307571178E-4 |
+|198748  |46   |8.362211165606029E-4 |
++--------+-----+---------------------+
+only showing top 10 rows
+
+Rangs ecrits dans gs://pagerank-2026-data/out/ppr_6n (7.67 s)
+RESULTAT;mode=ppr;iterations=20;partitions=96;aqe=False;executors=12;pages=13685337;liens=163380007;prep_s=56.46;iter_s=378.24;par_tour_s=18.91;somme=1.000000000000
+Job [45fd9f420ec14b7e81e76e0a38e8e1dc] finished successfully.
+done: true
+driverControlFilesUri: gs://dataproc-staging-europe-west9-139185569096-ifuvuo9m/google-cloud-dataproc-metainfo/0d21f0a3-f0f7-4e6a-877d-cc12b4ed34ef/jobs/45fd9f420ec14b7e81e76e0a38e8e1dc/
+driverOutputResourceUri: gs://dataproc-staging-europe-west9-139185569096-ifuvuo9m/google-cloud-dataproc-metainfo/0d21f0a3-f0f7-4e6a-877d-cc12b4ed34ef/jobs/45fd9f420ec14b7e81e76e0a38e8e1dc/driveroutput
+jobUuid: b46a7bde-f18c-3616-a465-42a3c28b3d43
+placement:
+  clusterName: pr-6
+  clusterUuid: 0d21f0a3-f0f7-4e6a-877d-cc12b4ed34ef
+pysparkJob:
+  args:
+  - --mode
+  - ppr
+  - --iterations
+  - '20'
+  - --partitions
+  - '96'
+  - --show-plan
+  - --input
+  - gs://pagerank-2026-data/parquet_full
+  - --output
+  - gs://pagerank-2026-data/out/ppr_6n
+  mainPythonFileUri: gs://dataproc-staging-europe-west9-139185569096-ifuvuo9m/google-cloud-dataproc-metainfo/0d21f0a3-f0f7-4e6a-877d-cc12b4ed34ef/jobs/45fd9f420ec14b7e81e76e0a38e8e1dc/staging/pagerank_wikipedia.py#1795879486228365
+reference:
+  jobId: 45fd9f420ec14b7e81e76e0a38e8e1dc
+  projectId: page-rank-2026
+status:
+  state: DONE
+  stateStartTime: '2026-11-28T15:32:23.541429Z'
+statusHistory:
+- state: PENDING
+  stateStartTime: '2026-11-28T15:24:46.400933Z'
+- state: SETUP_DONE
+  stateStartTime: '2026-11-28T15:24:46.472241Z'
+- details: Agent reported job success
+  state: RUNNING
+  stateStartTime: '2026-11-28T15:24:46.719066Z'
+yarnApplications:
+- memoryMbSeconds: '65651092'
+  name: Wikipedia PageRank ppr
+  progress: 1.0
+  state: FINISHED
+  trackingUrl: http://pr-6-m.europe-west9-a.c.page-rank-2026.internal.:8088/proxy/application_1795878900181_0002/
+  vcoreSeconds: '10680'
