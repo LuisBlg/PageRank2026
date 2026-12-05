@@ -2,7 +2,7 @@
 
 **Projet — Large Scale Data Management (Pascal Molli)**
 
-**Groupe : Louis Boulanger, Hugo Piard** — Dépôt : https://github.com/LuisBlg/PageRank2026
+**Groupe : Louis Boulanger, Hugo Piard, Christopher Chiaberge** — Dépôt : https://github.com/LuisBlg/PageRank2026
 
 Ce dépôt implémente à la main, uniquement avec l'API **DataFrames PySpark** (sans RDD dans le code applicatif ni GraphFrames), le **PageRank (PR)** et le **PageRank personnalisé (PPR) depuis la page Nantes** (`ID = 67453`) sur le graphe complet des liens de Wikipédia en anglais (WikiLinkGraphs, instantané du 1er mars 2018 : **13 685 337 pages** et **163 380 007 liens**).
 
