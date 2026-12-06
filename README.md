@@ -327,6 +327,147 @@ Le sujet signale que l'AQE peut changer le plan. Test sur le graphe complet, clu
 
 Avec l'AQE, le plan est enveloppé dans un `AdaptiveSparkPlan` et les `Scan ExistingRDD` issus du checkpoint sont précédés d'un `Sort` **et d'un `Exchange hashpartitioning(source, 96)`** : le partitionnement conservé par le checkpoint n'est visiblement plus reconnu, et la propriété « un seul shuffle par itération » n'est plus garantie. Les temps par tour restent comparables (43,5 s contre 45,0 s, dans la marge de variation) ; nous n'avons pas mesuré le coût propre de ces `Exchange` supplémentaires. C'est pour obtenir un plan stable que les benchmarks ont été réalisés avec l'AQE désactivée. Ces temps ne sont pas comparables à ceux du tableau principal (3 itérations seulement). Le plan AQE affiché porte la mention `isFinalPlan=false` : il s'agit du plan avant exécution, et le plan finalement exécuté se lit dans l'onglet SQL de la Spark UI.
 
+## Bonus : évolution dans le temps (instantané du 1er mars 2008)
+ 
+Question : le centre de Wikipédia et le voisinage de Nantes ont-ils changé entre 2008 et 2018 ?
+ 
+**Méthode.** Les mêmes scripts que pour 2018, sans modification : `prepare_graphe.py`, puis `pagerank_wikipedia.py` (PR et PPR, 20 itérations, 96 partitions, AQE désactivée), puis `analyser_resultats.py`. L'instantané est `enwiki.wikilink_graph.2008-03-01.csv.gz`. Les pages sont comparées par **identifiant** et par **position**, pas par valeur brute, car le nombre de pages N change. La somme des rangs reste égale à 1,000000000000 à chaque itération.
+ 
+### Taille des deux graphes
+ 
+| | 2008 | 2018 | Facteur |
+|---|--:|--:|--:|
+| Pages | 3 676 126 | 13 685 337 | × 3,7 |
+| Liens | 50 270 571 | 163 380 007 | × 3,3 |
+| Degré sortant de Nantes | 162 | 585 | × 3,6 |
+| Masse de Nantes dans le PPR | 16,96 % | 15,22 % | |
+ 
+Temps sur 2 workers `n2-highmem-4` (même configuration qu'en 2018, 20 itérations) :
+ 
+| Algorithme | Préparation (s) | 20 itérations (s) | Par tour (s) | Par tour en 2018 (s) |
+|---|--:|--:|--:|--:|
+| PR | 45,89 | 262,92 | 13,15 | 39,73 |
+| PPR | 42,37 | 230,53 | 11,53 | 42,98 |
+ 
+Le temps par tour est environ 3 à 4 fois plus court, pour un graphe environ 3,3 fois plus petit en liens : le coût suit à peu près le nombre de liens.
+ 
+### Le centre de Wikipédia : top 20 du PageRank
+ 
+| Rang 2018 | Page | Rang 2008 |
+|--:|---|--:|
+| 1 | United States | 1 |
+| 2 | World War II | 10 |
+| 3 | United Kingdom | 2 |
+| 4 | Germany | 4 |
+| 5 | The New York Times | > 20 |
+| 6 | Association football | > 20 |
+| 7 | List of sovereign states | > 20 |
+| 8 | Race and ethnicity in the United States Census | 7 |
+| 9 | India | 15 |
+| 10 | Canada | 8 |
+| 11 | New York City | > 20 |
+| 12 | Animal | > 20 |
+| 13 | Catholic Church | > 20 |
+| 14 | China | > 20 |
+| 15 | Australia | 11 |
+| 16 | Italy | 16 |
+| 17 | London | 18 |
+| 18 | Japan | 13 |
+| 19 | Russia | > 20 |
+| 20 | England | 6 |
+ 
+Pages du top 20 de 2008 absentes du top 20 de 2018 : **2007** (3e), **2006** (5e), **2005** (9e), **2004** (12e), *English language* (14e), **2003** (17e), *Spain* (19e), **2001** (20e).
+ 
+**Commentaire.**
+ 
+* **Un noyau stable.** 12 pages sur 20 sont communes aux deux tops. *United States* est première dans les deux cas, *Germany* quatrième dans les deux cas, *Italy* seizième dans les deux cas. Les grands pays (Royaume-Uni, Canada, Australie, Inde, Japon, Angleterre) restent au sommet.
+* **Les pages d'années disparaissent.** Six pages d'années (2001, 2003 à 2007) sont dans le top 20 de 2008 et aucune en 2018. Nous n'avons pas vérifié la cause ; une hypothèse plausible est la fin du lien automatique des dates dans les articles.
+* **De nouvelles entités transversales apparaissent** en 2018 : *The New York Times*, *Association football*, *List of sovereign states*, *Animal*, *Catholic Church*, *China*, *Russia*, *New York City*. Ce sont des pages vers lesquelles pointent beaucoup d'articles et de modèles.
+* **Mouvements notables :** *World War II* passe de la 10e à la 2e place ; *England* tombe de la 6e à la 20e.
+* **Valeurs :** les valeurs brutes ne sont pas comparables (N diffère). À titre d'ordre de grandeur, PR × N vaut environ 12 900 pour *United States* en 2008 et environ 19 400 en 2018.
+ 
+### Le voisinage de Nantes : top 20 du PPR
+ 
+| Rang 2018 | Page | Rang 2008 |
+|--:|---|--:|
+| 1 | Nantes | 1 |
+| 2 | Departments of France | 2 |
+| 3 | Communes of France | 3 |
+| 4 | Paris | 9 |
+| 5 | World War II | > 20 |
+| 6 | Loire-Atlantique | 8 |
+| 7 | Loire | > 20 |
+| 8 | United States | 4 |
+| 9 | Brittany | 14 |
+| 10 | Pays de la Loire | 20 |
+| 11 | Germany | 5 |
+| 12 | United Kingdom | > 20 |
+| 13 | Communes of the Loire-Atlantique department | > 20 |
+| 14 | Prefectures in France | > 20 |
+| 15 | Italy | > 20 |
+| 16 | Marseille | > 20 |
+| 17 | Latin | 17 |
+| 18 | Nantes Metropolis | > 20 |
+| 19 | French Revolution | > 20 |
+| 20 | Spain | > 20 |
+ 
+Pages du top 20 de 2008 absentes du top 20 de 2018 : *England* (7e), **2007** (6e), **2006** (10e), *Nantes Cathedral* (11e), *Château des ducs de Bretagne* (12e), *Claude Cahun* (13e), **2005** (15e), *French language* (16e), *London* (18e), **2004** (19e).
+ 
+**Commentaire.**
+ 
+* **Un noyau stable.** 10 pages sur 20 sont communes. Le haut du classement reste le même : *Nantes*, *Departments of France*, *Communes of France* occupent les rangs 1 à 3 dans les deux années. On retrouve aussi *Paris*, *Loire-Atlantique*, *Brittany*, *Pays de la Loire* et les hubs mondiaux *United States*, *Germany* et *Latin*.
+* **Ce qui change.** En 2008, trois pages très locales sont dans le top 20 (*Nantes Cathedral*, *Château des ducs de Bretagne*, *Claude Cahun*). En 2018, elles laissent la place à des pages plus structurelles (*Communes of the Loire-Atlantique department*, *Prefectures in France*, *Nantes Metropolis*) et à des hubs généraux (*World War II*, *United Kingdom*, *Italy*, *Spain*, *Marseille*, *French Revolution*). Les pages d'années (2004 à 2007) sont aussi dans le top 20 du PPR de 2008, comme dans le PR.
+* **Le degré sortant de Nantes a été multiplié par 3,6** (162 en 2008, 585 en 2018) : la masse que Nantes redistribue est donc répartie sur beaucoup plus de pages. Vérification : une page liée uniquement par Nantes reçoit $0{,}85 \times 0{,}1696 / 162 \approx 8{,}90 \times 10^{-4}$ en 2008, ce qui est exactement la valeur observée ($8{,}897 \times 10^{-4}$), contre $2{,}21 \times 10^{-4}$ en 2018.
+ 
+### Rapport PPR / PR en 2008
+ 
+Le tableau ci-dessous est celui produit par `analyser_resultats.py` (PPR ≥ 1/N = 2,720e-7), **sans plancher sur le PR**. Il n'est donc comparable qu'au classement « sans plancher » de 2018 (voir *Diagnostic du classement sans plancher de PR*), pas au top 20 final de 2018.
+ 
+| # | Page | ID | PR | PPR | PPR/PR |
+|--:|---|--:|--:|--:|--:|
+| 1 | Nantes | 67453 | 9.862e-06 | 1.696e-01 | 1.72e+04 |
+| 2 | Alain Barbe-Torte | 825095 | 9.879e-08 | 8.897e-04 | 9.01e+03 |
+| 3 | Passage Pommeraye | 3126238 | 9.879e-08 | 8.897e-04 | 9.01e+03 |
+| 4 | Castle of the Dukes of Brittany | 12482226 | 9.879e-08 | 8.897e-04 | 9.01e+03 |
+| 5 | Nantes cathedral | 13181544 | 9.879e-08 | 8.897e-04 | 9.01e+03 |
+| 6 | Théâtre Graslin | 14961741 | 1.003e-07 | 8.902e-04 | 8.87e+03 |
+| 7 | Université de Nantes | 8868064 | 1.015e-07 | 8.897e-04 | 8.77e+03 |
+| 8 | Chronicle of Nantes | 13671752 | 1.015e-07 | 8.897e-04 | 8.77e+03 |
+| 9 | Notre-Dame-des-Landes | 15810209 | 1.116e-07 | 8.912e-04 | 7.99e+03 |
+| 10 | Machines of the Isle of Nantes | 12058779 | 1.142e-07 | 8.897e-04 | 7.79e+03 |
+ 
+* Les quatre premières pages ont exactement le même PR (9,879e-8) et le même PPR (8,897e-4), égal à la valeur calculée plus haut pour une page liée uniquement par Nantes. C'est le même artefact qu'en 2018 : ces pages ont très probablement un seul lien entrant, venu de Nantes. Nous n'avons pas vérifié leur degré entrant en 2008.
+* Leur PR est inférieur à 1/N = 2,720e-7 : un plancher PR ≥ 1/N, comme en 2018, les écarterait. Nous n'avons pas calculé ce classement pour 2008 ; il ne se lit donc pas encore comme celui de 2018.
+* Même sans plancher, le haut du classement ne contient que des pages liées à Nantes (*Passage Pommeraye*, *Théâtre Graslin*, *Université de Nantes*, *Machines of the Isle of Nantes*, *Notre-Dame-des-Landes*), comme en 2018.
+ 
+### Conclusion
+ 
+* **Le centre de Wikipédia a peu changé en haut, mais sa composition a changé.** Les grands pays (*United States*, *United Kingdom*, *Germany*, *Italy*, *Canada*…) restent au sommet (12 pages communes sur 20). Les pages d'années, très centrales en 2008, disparaissent du top 20 ; des pages transversales (*The New York Times*, *Association football*, *List of sovereign states*…) apparaissent.
+* **Le voisinage de Nantes est stable à moitié** (10 pages communes sur 20). Le noyau administratif et géographique reste le même (*Departments of France*, *Communes of France*, *Paris*, *Loire-Atlantique*, *Brittany*, *Pays de la Loire*). Le reste est renouvelé : des pages très locales en 2008, des pages structurelles et des hubs généraux en 2018.
+* **Limites.** Le graphe de 2008 est environ 3,7 fois plus petit en pages : une page « absente du top 20 de 2008 » n'est pas forcément mal classée, elle n'existait peut-être pas. Nous avons comparé les 20 premières positions, sans corrélation de rangs sur l'ensemble des pages.
+ 
+### Reproduire
+ 
+```
+gsutil cp enwiki.wikilink_graph.2008-03-01.csv.gz $BUCKET/raw/2008/
+creer_cluster pr-2008 2
+gcloud dataproc jobs submit pyspark src/prepare_graphe.py \
+  --cluster=pr-2008 --region=$REGION -- \
+  --input-glob "$BUCKET/raw/2008/*.csv.gz" --output $BUCKET/parquet_2008 --partitions 96
+for MODE in pr ppr; do
+  gcloud dataproc jobs submit pyspark src/pagerank_wikipedia.py \
+    --cluster=pr-2008 --region=$REGION -- \
+    --mode $MODE --iterations 20 --partitions 96 \
+    --input $BUCKET/parquet_2008 --output $BUCKET/out/${MODE}_2008 \
+    2>&1 | tee resultats/${MODE}_2008.log
+done
+gcloud dataproc jobs submit pyspark src/analyser_resultats.py \
+  --cluster=pr-2008 --region=$REGION -- \
+  --pr $BUCKET/out/pr_2008 --ppr $BUCKET/out/ppr_2008 \
+  --titres $BUCKET/parquet_2008/titres 2>&1 | tee resultats/classements_2008.log
+gcloud dataproc clusters delete pr-2008 --region=$REGION --quiet
+```
+
 ## Organisation du dépôt
 
 ```
@@ -340,6 +481,8 @@ resultats/
   pr_2n.log, pr_4n.log, pr_6n.log       # Logs complets et plans physiques PR (2, 4, 6 workers)
   ppr_2n.log, ppr_4n.log, ppr_6n.log    # Logs complets et plans physiques PPR (2, 4, 6 workers)
   classements_2018.log                  # Sortie brute des classements Top 20 et étude du seuil
+  classements_2008.log                  # Sortie brute des classements Top 20 et étude du seuil
+  pr_2008.log, ppr_2008.log             # Logs complets et plans physiques PR et PPR pour le dataset de 2008
   diagnostic_ratio.log                  # Diagnostic du classement PPR/PR et classements avec plancher de PR
   pr_2n_3it_noaqe.log, pr_2n_3it_aqe.log # Test AQE : 3 itérations PR sur 2 workers, sans puis avec AQE
 docs/img/                  # Captures de la Spark UI (exécuteurs, SQL, stages) du test de 3 itérations
