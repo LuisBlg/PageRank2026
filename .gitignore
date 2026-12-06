@@ -27,3 +27,4 @@ spark-warehouse/
 # Archives locales
 *.tar.gz
 *.zip
+data/2008/

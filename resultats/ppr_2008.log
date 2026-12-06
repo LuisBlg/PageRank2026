@@ -1,0 +1,200 @@
+Job [cecd78d3ca9b4fcfbba7f1abb5898691] submitted.
+Waiting for job output...
+26/12/06 01:04:20 INFO SparkEnv: Registering MapOutputTracker
+26/12/06 01:04:20 INFO SparkEnv: Registering BlockManagerMaster
+26/12/06 01:04:20 INFO SparkEnv: Registering BlockManagerMasterHeartbeat
+26/12/06 01:04:20 INFO SparkEnv: Registering OutputCommitCoordinator
+26/12/06 01:04:21 INFO MetricsConfig: Loaded properties from hadoop-metrics2.properties
+26/12/06 01:04:21 INFO MetricsSystemImpl: Scheduled Metric snapshot period at 10 second(s).
+26/12/06 01:04:21 INFO MetricsSystemImpl: google-hadoop-file-system metrics system started
+26/12/06 01:04:21 INFO DataprocSparkPlugin: Registered 188 driver metrics
+26/12/06 01:04:21 INFO DefaultNoHARMFailoverProxyProvider: Connecting to ResourceManager at pr-2008-m.europe-west9-a.c.pagerank-516816.internal./10.200.0.3:8032
+26/12/06 01:04:21 INFO AHSProxy: Connecting to Application History server at pr-2008-m.europe-west9-a.c.pagerank-516816.internal./10.200.0.3:10200
+26/12/06 01:04:22 INFO Configuration: resource-types.xml not found
+26/12/06 01:04:22 INFO ResourceUtils: Unable to find 'resource-types.xml'.
+26/12/06 01:04:22 INFO YarnClientImpl: Submitted application application_1796518324815_0003
+26/12/06 01:04:23 INFO DefaultNoHARMFailoverProxyProvider: Connecting to ResourceManager at pr-2008-m.europe-west9-a.c.pagerank-516816.internal./10.200.0.3:8030
+26/12/06 01:04:25 INFO GoogleCloudStorageImpl: Ignoring exception of type GoogleJsonResponseException; verified object already exists with desired state.
+26/12/06 01:04:25 INFO GoogleHadoopOutputStream: hflush(): No-op due to rate limit (RateLimiter[stableRate=0.2qps]): readers will *not* yet see flushed data for gs://dataproc-temp-europe-west9-625624246366-f4k5xng7/b86d28f6-a5c0-41fe-acd6-af241eead2b2/spark-job-history/application_1796518324815_0003.inprogress [CONTEXT ratelimit_period="1 MINUTES" ]
+
+=== CONFIGURATION ===
+Algorithme : ppr
+Iterations : 20
+Partitions : 96
+Entree : gs://pagerank-516816-pagerank/parquet_2008
+Sortie : gs://pagerank-516816-pagerank/out/ppr_2008
+AQE : False
+Spark : 3.5.3
+26/12/06 01:04:35 WARN SimpleTableFunctionRegistry: The function read_files replaced a previously registered function.
+Nombre de pages : 3676126
+26/12/06 01:04:46 WARN SimpleTableFunctionRegistry: The function read_files replaced a previously registered function.
+Nombre de liens : 50270571
+Preparation : 42.37 s
+
+=== ITERATION 1 ===
+Masse sans sortie : 0.0
+Somme des rangs : 1.000000000000
+Duree iteration : 14.26 s
+
+=== ITERATION 2 ===
+Masse sans sortie : 0.03148148148148148
+Somme des rangs : 1.000000000000
+Duree iteration : 11.79 s
+
+=== ITERATION 3 ===
+Masse sans sortie : 0.019489307057790378
+Somme des rangs : 1.000000000000
+Duree iteration : 11.08 s
+
+=== ITERATION 4 ===
+Masse sans sortie : 0.02068417024649794
+Somme des rangs : 1.000000000000
+Duree iteration : 11.61 s
+
+=== ITERATION 5 ===
+Masse sans sortie : 0.020133574363072695
+Somme des rangs : 1.000000000000
+Duree iteration : 11.69 s
+
+=== ITERATION 6 ===
+Masse sans sortie : 0.020434505845225052
+Somme des rangs : 1.000000000000
+Duree iteration : 12.39 s
+
+=== ITERATION 7 ===
+Masse sans sortie : 0.020354931165106296
+Somme des rangs : 1.000000000000
+Duree iteration : 14.16 s
+
+=== ITERATION 8 ===
+Masse sans sortie : 0.02036400239263076
+Somme des rangs : 1.000000000000
+Duree iteration : 13.83 s
+
+=== ITERATION 9 ===
+Masse sans sortie : 0.02035237092947424
+Somme des rangs : 1.000000000000
+Duree iteration : 14.28 s
+
+=== ITERATION 10 ===
+Masse sans sortie : 0.020345224766175007
+Somme des rangs : 1.000000000000
+Duree iteration : 14.40 s
+
+=== ITERATION 11 ===
+Masse sans sortie : 0.020337278989978766
+Somme des rangs : 1.000000000000
+Duree iteration : 14.29 s
+
+=== ITERATION 12 ===
+Masse sans sortie : 0.02033094403351579
+Somme des rangs : 1.000000000000
+Duree iteration : 9.01 s
+
+=== ITERATION 13 ===
+Masse sans sortie : 0.02032546093391292
+Somme des rangs : 1.000000000000
+Duree iteration : 9.11 s
+
+=== ITERATION 14 ===
+Masse sans sortie : 0.020320995575581435
+Somme des rangs : 1.000000000000
+Duree iteration : 9.11 s
+
+=== ITERATION 15 ===
+Masse sans sortie : 0.020317327235729633
+Somme des rangs : 1.000000000000
+Duree iteration : 9.76 s
+
+=== ITERATION 16 ===
+Masse sans sortie : 0.020314344045166424
+Somme des rangs : 1.000000000000
+Duree iteration : 9.19 s
+
+=== ITERATION 17 ===
+Masse sans sortie : 0.020311919181938504
+Somme des rangs : 1.000000000000
+Duree iteration : 9.76 s
+
+=== ITERATION 18 ===
+Masse sans sortie : 0.02030994584770504
+Somme des rangs : 1.000000000000
+Duree iteration : 9.82 s
+
+=== ITERATION 19 ===
+Masse sans sortie : 0.020308339207226134
+Somme des rangs : 1.000000000000
+Duree iteration : 10.56 s
+
+=== ITERATION 20 ===
+Masse sans sortie : 0.020307026733480095
+Somme des rangs : 1.000000000000
+Duree iteration : 10.44 s
+
+=== BILAN ===
+Algorithme : ppr
+Nombre d'iterations : 20
+Temps preparation : 42.37 s
+Temps iterations : 230.53 s
+
+=== TOP 10 ===
++-------+-----+---------------------+
+|source |degre|rang                 |
++-------+-----+---------------------+
+|67453  |162  |0.16956470278023048  |
+|38523  |498  |0.002680669809520004 |
+|410219 |206  |0.0022288417737399368|
+|3434750|783  |0.002153863095927073 |
+|11867  |714  |0.0019387055947743495|
+|36165  |1920 |0.0018460635518354387|
+|9316   |820  |0.001822827701350885 |
+|90579  |21   |0.0018171177173951713|
+|22989  |471  |0.0017685851241513123|
+|36164  |1377 |0.0017093068220109112|
++-------+-----+---------------------+
+only showing top 10 rows
+
+Rangs ecrits dans gs://pagerank-516816-pagerank/out/ppr_2008 (10.40 s)
+RESULTAT;mode=ppr;iterations=20;partitions=96;aqe=False;executors=4;pages=3676126;liens=50270571;prep_s=42.37;iter_s=230.53;par_tour_s=11.53;somme=1.000000000000
+Job [cecd78d3ca9b4fcfbba7f1abb5898691] finished successfully.
+done: true
+driverControlFilesUri: gs://dataproc-staging-europe-west9-625624246366-pg58s58k/google-cloud-dataproc-metainfo/b86d28f6-a5c0-41fe-acd6-af241eead2b2/jobs/cecd78d3ca9b4fcfbba7f1abb5898691/
+driverOutputResourceUri: gs://dataproc-staging-europe-west9-625624246366-pg58s58k/google-cloud-dataproc-metainfo/b86d28f6-a5c0-41fe-acd6-af241eead2b2/jobs/cecd78d3ca9b4fcfbba7f1abb5898691/driveroutput
+jobUuid: 62227860-79bc-3fe0-ad32-0a52306fa036
+placement:
+  clusterName: pr-2008
+  clusterUuid: b86d28f6-a5c0-41fe-acd6-af241eead2b2
+pysparkJob:
+  args:
+  - --mode
+  - ppr
+  - --iterations
+  - '20'
+  - --partitions
+  - '96'
+  - --input
+  - gs://pagerank-516816-pagerank/parquet_2008
+  - --output
+  - gs://pagerank-516816-pagerank/out/ppr_2008
+  mainPythonFileUri: gs://dataproc-staging-europe-west9-625624246366-pg58s58k/google-cloud-dataproc-metainfo/b86d28f6-a5c0-41fe-acd6-af241eead2b2/jobs/cecd78d3ca9b4fcfbba7f1abb5898691/staging/pagerank_wikipedia.py#1796519054976993
+reference:
+  jobId: cecd78d3ca9b4fcfbba7f1abb5898691
+  projectId: pagerank-516816
+status:
+  state: DONE
+  stateStartTime: '2026-12-06T01:09:15.567118Z'
+statusHistory:
+- state: PENDING
+  stateStartTime: '2026-12-06T01:04:15.169047Z'
+- state: SETUP_DONE
+  stateStartTime: '2026-12-06T01:04:15.235964Z'
+- details: Agent reported job success
+  state: RUNNING
+  stateStartTime: '2026-12-06T01:04:15.505005Z'
+yarnApplications:
+- memoryMbSeconds: '14066858'
+  name: Wikipedia PageRank ppr
+  progress: 1.0
+  state: FINISHED
+  trackingUrl: http://pr-2008-m.europe-west9-a.c.pagerank-516816.internal.:8088/proxy/application_1796518324815_0003/
+  vcoreSeconds: '2286'
