@@ -376,8 +376,6 @@ Le temps par tour est environ 3 à 4 fois plus court, pour un graphe environ 3,3
 | 19 | Russia | > 20 |
 | 20 | England | 6 |
  
-Pages du top 20 de 2008 absentes du top 20 de 2018 : **2007** (3e), **2006** (5e), **2005** (9e), **2004** (12e), *English language* (14e), **2003** (17e), *Spain* (19e), **2001** (20e).
- 
 **Commentaire.**
  
 * **Un noyau stable.** 12 pages sur 20 sont communes aux deux tops. *United States* est première dans les deux cas, *Germany* quatrième dans les deux cas, *Italy* seizième dans les deux cas. Les grands pays (Royaume-Uni, Canada, Australie, Inde, Japon, Angleterre) restent au sommet.
@@ -410,8 +408,6 @@ Pages du top 20 de 2008 absentes du top 20 de 2018 : **2007** (3e), **2006** (5e
 | 18 | Nantes Metropolis | > 20 |
 | 19 | French Revolution | > 20 |
 | 20 | Spain | > 20 |
- 
-Pages du top 20 de 2008 absentes du top 20 de 2018 : *England* (7e), **2007** (6e), **2006** (10e), *Nantes Cathedral* (11e), *Château des ducs de Bretagne* (12e), *Claude Cahun* (13e), **2005** (15e), *French language* (16e), *London* (18e), **2004** (19e).
  
 **Commentaire.**
  
