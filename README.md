@@ -563,8 +563,6 @@ Les clusters de la conversion et des benchmarks ont été créés sans fixer l'i
 
 * **Captures d'écran Spark UI :** elles portent sur le test de 3 itérations sur 2 workers, pas sur les benchmarks de 2, 4 et 6 nœuds, et ne montrent que la jointure de mise à jour, les stages et les exécuteurs. La preuve du shuffle unique de l'agrégation par destination repose sur les plans texte des logs (`--show-plan`). Le nombre d'exécuteurs a été relevé dans la Spark UI pour 2 workers (4 exécuteurs) ; pour 4 et 6 workers, 8 et 12 exécuteurs ont été demandés mais non relevés.
 
-* **Bonus 2008 :** la comparaison temporelle avec l'instantané Wikipédia de 2008 n'a pas été réalisée afin de préserver le crédit étudiant GCP après les six exécutions complètes sur 2018.
-
 * **Répétabilité :** chaque configuration $(N, \text{mode})$ a été mesurée une seule fois sur 20 itérations ($\pm 15\,\%$ de variation naturelle d'un tour à l'autre). Le test de l'AQE porte sur 3 itérations, un seul cluster de 2 workers et une seule exécution par mode.
 
 * **Choix des seuils :** le seuil $\text{PPR} \ge 1/N$ (comparaison au surfeur uniforme) et le plancher $\text{PR} \ge 1/N$ sont des conventions. Le plancher détermine le haut du classement PPR/PR (le top 20 est identique pour $\text{PPR} \ge 1/N$ et $\text{PPR} \ge 10/N$) ; un plancher plus haut donnerait un autre top 20, que nous n'avons pas calculé.
